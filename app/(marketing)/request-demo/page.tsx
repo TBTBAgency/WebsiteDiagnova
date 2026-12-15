@@ -176,7 +176,13 @@ function RequestDemoForm() {
       const response = await fetch("/api/request-demo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(result.data),
+        // Input datetime-local tidak membawa zona waktu ("2026-12-17T08:43"). Server Vercel
+        // berjalan di UTC sehingga akan membacanya 7 jam lebih lambat dari WIB. Kirim sebagai
+        // ISO lengkap berdasarkan zona waktu perangkat pemohon.
+        body: JSON.stringify({
+          ...result.data,
+          demoDate: result.data.demoDate ? new Date(result.data.demoDate).toISOString() : "",
+        }),
       });
 
       const data = await response.json();
