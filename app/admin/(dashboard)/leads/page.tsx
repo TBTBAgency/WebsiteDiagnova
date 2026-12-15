@@ -445,7 +445,38 @@ export default function AdminLeadsPage() {
     }
   };
 
-  /** Transisi status manual yang diizinkan backend: Baru -> Dihubungi (data lama). */
+  /**
+   * Dipanggil saat admin menekan tombol kirim konfirmasi via WhatsApp / email.
+   * Lead yang masih Baru otomatis menjadi Dihubungi; tautan tetap terbuka normal
+   * (permintaan berjalan di latar belakang, tidak menahan navigasi).
+   */
+  const markContactedOnSend = (lead: DemoRequestRecord, channel: "WhatsApp" | "Email") => {
+    if (lead.status !== 1) return;
+    fetch(`/api/admin/leads/${lead.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: 2 }),
+      keepalive: true,
+    })
+      .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
+      .then(({ ok, data }) => {
+        if (!ok || !data?.success || !data.data) return;
+        setSelectedLead((cur) => (cur && cur.id === lead.id ? data.data : cur));
+        setActionSuccessMessage(
+          t(
+            `Konfirmasi dikirim via ${channel}. Status permohonan otomatis menjadi Dihubungi.`,
+            `Confirmation sent via ${channel}. The request status automatically changed to Contacted.`
+          )
+        );
+        fetchLeads({ silent: true });
+        fetchHistory(lead.id);
+      })
+      .catch(() => {
+        // Gagal jaringan: admin masih bisa menandai manual lewat tombol di Status Pipeline.
+      });
+  };
+
+  /** Transisi status manual yang diizinkan backend: Baru -> Dihubungi. */
   const handleTransitionStatus = async (targetStatus: number) => {
     if (!selectedLead) return;
     setIsUpdatingStatus(true);
@@ -1124,6 +1155,7 @@ export default function AdminLeadsPage() {
                     </span>
                     <a
                       href={`mailto:${selectedLead.email}`}
+                      onClick={() => markContactedOnSend(selectedLead, "Email")}
                       className="font-semibold text-blue-600 hover:underline block truncate"
                     >
                       {selectedLead.email}
@@ -1142,6 +1174,7 @@ export default function AdminLeadsPage() {
                         href={formatWaUrl(selectedLead, generatedMagicLink)}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() => markContactedOnSend(selectedLead, "WhatsApp")}
                         className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-[10px] font-semibold text-white transition-colors"
                       >
                         <MessageSquare className="h-2.5 w-2.5" />
@@ -1468,6 +1501,7 @@ export default function AdminLeadsPage() {
                             href={formatWaUrl(selectedLead, generatedMagicLink)}
                             target="_blank"
                             rel="noopener noreferrer"
+                            onClick={() => markContactedOnSend(selectedLead, "WhatsApp")}
                             className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 shadow-xs"
                           >
                             <MessageSquare className="h-3.5 w-3.5" />
@@ -1611,13 +1645,23 @@ export default function AdminLeadsPage() {
                 </ol>
 
                 {selectedLead.status === 1 && (
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                    {t("Status akan berubah otomatis menjadi", "Status will automatically change to")}{" "}
+                    <strong>{t("Dihubungi", "Contacted")}</strong>{" "}
+                    {t(
+                      "setelah konfirmasi dikirim ke klien melalui tombol WhatsApp atau email di atas. Bila klien dihubungi lewat jalur lain, tandai secara manual:",
+                      "once a confirmation is sent to the client with the WhatsApp or email button above. If the client was contacted another way, mark it manually:"
+                    )}
+                  </p>
+                )}
+                {selectedLead.status === 1 && (
                   <button
                     type="button"
                     onClick={() => handleTransitionStatus(2)}
                     disabled={isUpdatingStatus}
                     className="w-full py-2 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white transition-colors disabled:opacity-50"
                   >
-                    {isUpdatingStatus ? t("Menyimpan...", "Saving...") : t("Tandai Dihubungi (data lama)", "Mark as Contacted (legacy data)")}
+                    {isUpdatingStatus ? t("Menyimpan...", "Saving...") : t("Tandai Dihubungi", "Mark as Contacted")}
                   </button>
                 )}
                 {selectedLead.status === 2 && (

@@ -244,7 +244,7 @@ async function main() {
   check("approved-lead USER: POST -> 200 with link", re.status === 200 && /\/auth\/verify-magic-link\?token=[a-f0-9]{64}$/.test(re.json?.data?.magicLinkUrl || ""), `got ${re.status}`);
   if (process.env.EXPECT_APP_URL) check("reissued link uses APP_URL origin", new URL(re.json.data.magicLinkUrl).origin === new URL(process.env.EXPECT_APP_URL).origin);
   const after = await prisma.lead.findUnique({ where: { id: leadId } });
-  check("pipeline status unchanged by reissue (still Dihubungi)", after.status === before.status && after.status === 2);
+  check("pipeline status unchanged by reissue (still Baru)", after.status === before.status && after.status === 1);
   check("demo duration unchanged by reissue", after.demoDurationDays === 4);
   const oldLink = await prisma.demoMagicLink.findUnique({ where: { id: firstLink.id } });
   check("previous unused link invalidated", oldLink.expiresAt <= new Date() && oldLink.usedAt === null);
