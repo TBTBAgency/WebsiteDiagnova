@@ -1,4 +1,8 @@
 import { MetadataRoute } from "next";
+import { getPublishedArticles } from "@/lib/models/article.model";
+
+// Daftar artikel berasal dari database: disegarkan saat admin menyimpan artikel, atau tiap jam.
+export const revalidate = 3600;
 
 /**
  * Hanya URL kanonik yang benar-benar dirender. Sub-halaman lama (/platform/workflow,
@@ -6,10 +10,10 @@ import { MetadataRoute } from "next";
  * dialihkan (redirect) ke anchor pada halaman induk lewat next.config.mjs, sehingga
  * tidak dimasukkan ke sitemap.
  */
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://diagnova.id";
 
-  return ["", "/platform", "/solutions", "/modules", "/nova-ai", "/integration", "/request-demo"].map(
+  const pages: MetadataRoute.Sitemap = ["", "/platform", "/solutions", "/modules", "/nova-ai", "/integration", "/request-demo", "/artikel"].map(
     (route) => ({
       url: `${baseUrl}${route}`,
       lastModified: new Date(),
@@ -17,4 +21,15 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: route === "" ? 1.0 : 0.8,
     })
   );
+
+  // Sitemap tetap tersedia walau database sedang tidak dapat dihubungi.
+  const articles = await getPublishedArticles().catch(() => []);
+  const articlePages: MetadataRoute.Sitemap = articles.map((a) => ({
+    url: `${baseUrl}/artikel/${a.slug}`,
+    lastModified: new Date(a.updatedAt),
+    changeFrequency: "monthly" as const,
+    priority: 0.6,
+  }));
+
+  return [...pages, ...articlePages];
 }

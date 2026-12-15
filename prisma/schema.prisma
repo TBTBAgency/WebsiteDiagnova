@@ -346,3 +346,25 @@ model CmsSection {
 
   @@map("cms_sections")
 }
+
+// ==========================================
+// ARTIKEL (halaman publik /artikel, dikelola dari admin)
+// ==========================================
+
+model Article {
+  id          String    @id @default(cuid())
+  slug        String    @unique @db.VarChar(160)
+  title       String    @db.VarChar(200)
+  excerpt     String?   @db.VarChar(400)
+  content     String    @db.Text
+  coverImage  String?   @map("cover_image") @db.VarChar(500)
+  authorName  String?   @map("author_name") @db.VarChar(100)
+  isPublished Boolean   @default(false) @map("is_published")
+  publishedAt DateTime? @map("published_at")
+  updatedBy   String?   @map("updated_by") @db.VarChar(100)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@index([isPublished, publishedAt])
+  @@map("articles")
+}
