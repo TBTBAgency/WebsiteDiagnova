@@ -85,13 +85,13 @@ const AUTO_REFRESH_MS = 60_000;
 /* Token visual                                                        */
 /* ================================================================== */
 
-const INK = "#111318";
-const BLUE = "#1F6BFF";
-const NAVY = "#123A9C";
-const SKY = "#A9C8FF";
-const EMPTY = "#E6E8EC";
+const INK = "#0E234B";
+const BLUE = "#1B6FF2";
+const NAVY = "#0E56D8";
+const SKY = "#93C5FD";
+const EMPTY = "#E2E8F0";
 
-const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F6BFF] focus-visible:ring-offset-2";
+const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B6FF2] focus-visible:ring-offset-2";
 
 /** Pola garis diagonal seperti batang pada desain referensi. */
 function striped(base: string, line = "rgba(255,255,255,0.16)"): React.CSSProperties {
@@ -209,7 +209,7 @@ function CircleLink({ href, label, dark = false }: { href: string; label: string
       className={cn(
         "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-all hover:-translate-y-0.5",
         focusRing,
-        dark ? "bg-white text-[#111318] hover:bg-[#E9ECF1]" : "border border-[#E4E6EA] text-[#111318] hover:border-[#111318] hover:bg-[#111318] hover:text-white"
+        dark ? "bg-white text-[#0E234B] hover:bg-[#EEF4FF]" : "border border-[#DCE6F5] text-[#0E234B] hover:border-[#0E234B] hover:bg-[#0E234B] hover:text-white"
       )}
     >
       <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -231,11 +231,11 @@ function Card({
   children: React.ReactNode;
 }) {
   return (
-    <section className={cn("flex min-w-0 flex-col rounded-[24px] bg-white p-5 transition-shadow hover:shadow-[0_10px_30px_rgba(17,19,24,0.06)] sm:p-6", className)}>
+    <section className={cn("flex min-w-0 flex-col rounded-[26px] bg-white/95 p-5 shadow-[0_2px_12px_rgba(14,35,75,0.03),0_12px_32px_-8px_rgba(14,35,75,0.06)] ring-1 ring-black/[0.04] backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(14,35,75,0.06),0_20px_44px_-12px_rgba(14,35,75,0.10)] motion-safe:animate-[fadeSlideUp_0.45s_ease-out_both] sm:p-6", className)}>
       <div className="mb-4 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="truncate text-[17px] font-medium leading-snug text-[#111318]">{title}</h2>
-          {subtitle && <p className="mt-0.5 truncate text-[12px] text-[#8A8F98]">{subtitle}</p>}
+          <h2 className="font-display truncate text-[16px] font-semibold leading-snug tracking-[-0.015em] text-[#0E234B] sm:text-[17px]">{title}</h2>
+          {subtitle && <p className="mt-0.5 truncate text-[12px] text-slate-500">{subtitle}</p>}
         </div>
         {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
       </div>
@@ -539,20 +539,20 @@ function HighlightCard({ slides, todayLeads }: { slides: Highlight[]; todayLeads
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className="relative flex min-h-[176px] min-w-0 flex-col justify-between overflow-hidden rounded-[24px] bg-[#111318] p-5 text-white sm:col-span-2 sm:p-6"
+      className="relative flex min-h-[176px] min-w-0 flex-col justify-between overflow-hidden rounded-[26px] bg-gradient-to-br from-[#0E234B] via-[#133A7A] to-[#0E56D8] p-5 text-white shadow-[0_16px_38px_-12px_rgba(14,35,75,0.35)] ring-1 ring-inset ring-white/15 transition-all duration-300 hover:-translate-y-0.5 motion-safe:animate-[fadeSlideUp_0.45s_ease-out_both] sm:col-span-2 sm:p-6"
     >
-      {/* Pita mengilap dekoratif */}
+      {/* Smooth ambient Diagnova glow orbs */}
       <span
-        className="pointer-events-none absolute -right-10 -top-24 h-[260px] w-[360px] rotate-[-18deg] rounded-[60px] opacity-80"
-        style={{ background: "linear-gradient(115deg, rgba(255,255,255,0) 20%, rgba(255,255,255,0.22) 45%, rgba(255,255,255,0.04) 55%, rgba(255,255,255,0.16) 75%, rgba(255,255,255,0) 90%)" }}
+        className="pointer-events-none absolute -right-10 -top-24 h-[260px] w-[360px] rotate-[-18deg] rounded-[60px] opacity-75"
+        style={{ background: "linear-gradient(115deg, rgba(255,255,255,0) 20%, rgba(255,255,255,0.20) 45%, rgba(255,255,255,0.04) 55%, rgba(255,255,255,0.14) 75%, rgba(255,255,255,0) 90%)" }}
         aria-hidden="true"
       />
-      <span className="pointer-events-none absolute -bottom-24 right-24 h-48 w-48 rounded-full bg-[#1F6BFF]/25 blur-3xl" aria-hidden="true" />
+      <span className="pointer-events-none absolute -bottom-24 right-24 h-48 w-48 rounded-full bg-[#56ADE2]/25 blur-3xl" aria-hidden="true" />
 
       <div className="relative flex items-start justify-between gap-4">
         <div key={index} className="min-w-0 motion-safe:animate-[fadeSlideUp_0.45s_ease-out]" aria-live="polite">
-          <h2 className="text-[13px] font-medium text-white/60">{t("Sorotan Hari Ini", "Today's Highlights")} · {slide.kicker}</h2>
-          <p className="mt-1.5 max-w-[440px] text-[21px] font-medium leading-snug text-white">
+          <h2 className="text-[13px] font-medium text-blue-100/80">{t("Sorotan Hari Ini", "Today's Highlights")} · {slide.kicker}</h2>
+          <p className="font-display mt-1.5 max-w-[440px] text-[20px] font-semibold leading-snug text-white sm:text-[21px]">
             {slide.value > 0 ? (
               <>
                 <span className="font-bold">{fmt(slide.value)}</span> {slide.text}
@@ -578,17 +578,17 @@ function HighlightCard({ slides, todayLeads }: { slides: Highlight[]; todayLeads
 
       <div className="relative mt-5 flex flex-wrap items-center justify-between gap-3">
         {todayLeads !== null && (
-          <span className="inline-flex items-center gap-2 text-[12px] text-white/75">
+          <span className="inline-flex items-center gap-2 text-[12px] text-blue-100/85">
             <span className="rounded-full bg-[#22C55E]/20 px-2 py-0.5 text-[11px] font-semibold text-[#4ADE80]">+{fmt(todayLeads)}</span>
             {t("permohonan masuk hari ini", "requests received today")}
           </span>
         )}
         <Link
           href={slide.href}
-          className="group ml-auto inline-flex items-center gap-2 rounded-full bg-[#1F6BFF] py-1.5 pl-4 pr-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#1858D6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#111318]"
+          className="group ml-auto inline-flex items-center gap-2 rounded-full bg-white py-1.5 pl-4 pr-1.5 text-[13px] font-semibold text-[#0E234B] shadow-sm transition-all hover:bg-[#EEF4FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           {slide.cta}
-          <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/20 transition-transform group-hover:rotate-45">
+          <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#E8F1FC] text-[#0E56D8] transition-transform duration-300 group-hover:rotate-45">
             <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
         </Link>
@@ -602,15 +602,15 @@ function HighlightCard({ slides, todayLeads }: { slides: Highlight[]; todayLeads
 /* ================================================================== */
 
 function DashboardSkeleton() {
-  const block = "animate-pulse rounded-[24px] bg-white";
+  const block = "apple-shimmer rounded-[26px] bg-white/95 ring-1 ring-black/[0.04] shadow-[0_2px_12px_rgba(14,35,75,0.03)]";
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12" aria-hidden="true">
+    <div className="grid grid-cols-1 gap-4 motion-safe:animate-[fadeSlideUp_0.35s_ease-out_both] md:grid-cols-2 xl:grid-cols-12" aria-hidden="true">
       <div className={cn(block, "h-[420px] md:col-span-2 xl:col-span-5")} />
       <div className="grid gap-4 md:col-span-2 xl:col-span-7">
-        <div className="h-[176px] animate-pulse rounded-[24px] bg-[#111318]/80" />
+        <div className="apple-shimmer h-[176px] rounded-[26px] bg-gradient-to-br from-[#0E234B]/15 to-[#1B6FF2]/15 ring-1 ring-black/[0.04]" />
         <div className="grid grid-cols-2 gap-4">
           <div className={cn(block, "h-[228px]")} />
-          <div className="h-[228px] animate-pulse rounded-[24px] bg-[#111318]/80" />
+          <div className="apple-shimmer h-[228px] rounded-[26px] bg-[#0E234B]/12 ring-1 ring-black/[0.04]" />
         </div>
       </div>
       <div className={cn(block, "h-[380px] md:col-span-2 xl:col-span-8")} />
@@ -761,62 +761,66 @@ export default function AdminOverviewDashboard() {
     : [];
 
   const toolbarBtn = cn(
-    "inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full bg-white px-5 text-[13px] font-medium text-[#111318] transition-colors hover:bg-[#F7F8FA] disabled:opacity-60",
+    "inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full bg-white/95 px-4 text-[13px] font-medium tracking-[-0.01em] text-[#0E234B] shadow-[0_2px_8px_rgba(14,35,75,0.04)] ring-1 ring-black/[0.05] backdrop-blur-md transition-all hover:bg-white hover:shadow-[0_4px_12px_rgba(14,35,75,0.08)] active:scale-[0.98] disabled:opacity-60",
     focusRing
   );
-  const toolbarIcon = cn("inline-flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#111318] transition-colors hover:bg-[#F7F8FA] disabled:opacity-60", focusRing);
+  const toolbarIcon = cn("inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-[#0E234B] shadow-[0_2px_8px_rgba(14,35,75,0.04)] ring-1 ring-black/[0.05] transition-all hover:bg-white disabled:opacity-60", focusRing);
 
   return (
     <div className="space-y-6">
       {/* ---------------------------- Judul + toolbar ---------------------------- */}
       <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         <div className="min-w-0">
-          <h1 className="font-display text-[28px] font-medium leading-tight tracking-tight text-[#111318] sm:text-[32px]">{t("Ringkasan Dashboard", "Dashboard Overview")}</h1>
-          <nav aria-label="Breadcrumb" className="mt-1 flex flex-wrap items-center gap-x-1 text-[12px] text-[#8A8F98]">
+          <h1 className="font-display text-[28px] font-bold leading-tight tracking-[-0.025em] text-[#0E234B] sm:text-[32px]">{t("Ringkasan Dashboard", "Dashboard Overview")}</h1>
+          <nav aria-label="Breadcrumb" className="mt-1 flex flex-wrap items-center gap-x-1 text-[12px] text-slate-500">
             <span>Dashboard</span>
             <ChevronRight className="h-3 w-3" aria-hidden="true" />
-            <span className="text-[#5B616B]">{t("Semua Laporan", "All Reports")}</span>
+            <span className="font-medium text-[#0E234B]">{t("Semua Laporan", "All Reports")}</span>
             {todayStr && <span className="ml-1 hidden sm:inline">· {todayStr}</span>}
           </nav>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           {updatedAt && (
-            <span className="mr-1 inline-flex items-center gap-1.5 text-[12px] text-[#8A8F98]" aria-live="polite">
+            <span className="inline-flex h-10 items-center gap-2 rounded-full border border-[#DCE6F5] bg-white px-3.5 text-[12px] font-medium text-slate-600 shadow-2xs" aria-live="polite">
               <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full rounded-full bg-[#22C55E] opacity-60 motion-safe:animate-ping" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#22C55E]" />
+                <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 motion-safe:animate-ping" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
               </span>
               {t("Diperbarui", "Updated")} {updatedAt.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}
             </span>
           )}
-          <div role="group" aria-label={t("Periode aktivitas", "Activity period")} className="inline-flex h-11 items-center rounded-full bg-white p-1">
+          <div role="group" aria-label={t("Periode aktivitas", "Activity period")} className="inline-flex h-10 items-center rounded-full border border-[#DCE6F5] bg-white p-1 shadow-2xs">
             {([7, 14] as const).map((p) => (
               <button
                 key={p}
                 type="button"
                 onClick={() => setPeriod(p)}
                 aria-pressed={period === p}
-                className={cn("h-9 rounded-full px-4 text-[13px] font-medium transition-colors", focusRing, period === p ? "bg-[#111318] text-white" : "text-[#5B616B] hover:text-[#111318]")}
+                className={cn(
+                  "h-8 rounded-full px-4 text-[13px] font-medium transition-all",
+                  focusRing,
+                  period === p
+                    ? "bg-[#1B6FF2] text-white shadow-[0_4px_12px_-2px_rgba(27,111,242,0.35)]"
+                    : "text-slate-600 hover:text-[#0E234B]"
+                )}
               >
                 {p} {t("Hari", "Days")}
               </button>
             ))}
           </div>
-          <a href="/api/admin/leads/export" download className={toolbarBtn}>
-            {t("Ekspor", "Export")}
-          </a>
           <a
             href="/api/admin/leads/export"
             download
             aria-label={t("Unduh data permohonan (CSV)", "Download request data (CSV)")}
             title={t("Unduh data permohonan (CSV)", "Download request data (CSV)")}
-            className={toolbarIcon}
+            className={cn(toolbarBtn, "h-10 px-4")}
           >
-            <Download className="h-4 w-4" aria-hidden="true" />
+            <Download className="h-4 w-4 text-[#1B6FF2]" aria-hidden="true" />
+            <span>{t("Ekspor", "Export")}</span>
           </a>
-          <button type="button" onClick={() => fetchOverview()} disabled={isLoading} className={toolbarBtn}>
-            {isLoading ? t("Memuat...", "Loading...") : t("Muat Ulang", "Refresh")}
-            <RefreshCw className={cn("h-4 w-4", isLoading && "animate-spin text-[#1F6BFF]")} aria-hidden="true" />
+          <button type="button" onClick={() => fetchOverview()} disabled={isLoading} className={cn(toolbarBtn, "h-10 px-4")}>
+            <span>{isLoading ? t("Memuat...", "Loading...") : t("Muat Ulang", "Refresh")}</span>
+            <RefreshCw className={cn("h-4 w-4 text-[#1B6FF2]", isLoading && "animate-spin")} aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -866,10 +870,10 @@ export default function AdminOverviewDashboard() {
               action={<CircleLink href="/admin/leads" label={t("Buka permohonan demo", "Open demo requests")} />}
             >
               <div className="mb-5">
-                <div className="font-display text-[38px] font-medium leading-none tracking-tight text-[#111318]">
+                <div className="font-display text-[38px] font-bold leading-none tracking-tight text-[#0E234B]">
                   <CountUp value={periodLeads} />
                 </div>
-                <div className="mt-1.5 text-[12px] text-[#8A8F98]">
+                <div className="mt-1.5 text-[12px] text-slate-500">
                   {t(`permohonan demo masuk dalam ${period} hari`, `demo requests received in ${period} days`)}
                 </div>
               </div>
@@ -896,13 +900,13 @@ export default function AdminOverviewDashboard() {
             <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 md:col-span-2 xl:col-span-7">
               <HighlightCard slides={highlights} todayLeads={todayPoint ? todayPoint.leads : null} />
 
-              <section className="flex min-w-0 flex-col justify-between rounded-[24px] bg-white p-5 sm:p-6">
+              <section className="flex min-w-0 flex-col justify-between rounded-[26px] bg-white/95 p-5 shadow-[0_2px_12px_rgba(14,35,75,0.03),0_12px_32px_-8px_rgba(14,35,75,0.06)] ring-1 ring-black/[0.04] backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(14,35,75,0.06),0_20px_44px_-12px_rgba(14,35,75,0.10)] motion-safe:animate-[fadeSlideUp_0.45s_ease-out_both] sm:p-6">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#F2F3F5] text-[#111318]">
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#EEF4FF] text-[#1B6FF2]">
                       <Users className="h-[18px] w-[18px]" aria-hidden="true" />
                     </span>
-                    <h2 className="text-[13px] font-medium leading-tight text-[#3B4049]">
+                    <h2 className="font-display text-[13px] font-semibold leading-tight text-[#0E234B]">
                       {t("Permohonan", "Requests")}
                       <br />
                       {t("Hari Ini", "Today")}
@@ -911,7 +915,7 @@ export default function AdminOverviewDashboard() {
                   <DeltaChip text={deltaText} tone={deltaTone} />
                 </div>
                 <div className="mt-4 flex items-end justify-between gap-4">
-                  <div className="font-display text-[38px] font-medium leading-none tracking-tight text-[#111318]">
+                  <div className="font-display text-[38px] font-bold leading-none tracking-tight text-[#0E234B]">
                     <CountUp value={todayPoint?.leads ?? 0} />
                   </div>
                   {/* Sparkline 7 hari (hari ini paling kanan) */}
@@ -939,9 +943,9 @@ export default function AdminOverviewDashboard() {
                 </div>
               </section>
 
-              <section className="relative flex min-h-[176px] min-w-0 flex-col justify-between overflow-hidden rounded-[24px] bg-[#111318] p-5 text-white sm:p-6">
+              <section className="relative flex min-h-[176px] min-w-0 flex-col justify-between overflow-hidden rounded-[26px] bg-gradient-to-br from-[#0E234B] via-[#153670] to-[#0A1A38] p-5 text-white shadow-[0_14px_34px_-12px_rgba(14,35,75,0.35)] ring-1 ring-inset ring-white/15 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_20px_42px_-12px_rgba(14,35,75,0.42)] motion-safe:animate-[fadeSlideUp_0.45s_ease-out_both] sm:p-6">
                 <span className="pointer-events-none absolute -bottom-16 -right-16 h-40 w-40 rounded-full bg-white/[0.06]" aria-hidden="true" />
-                <span className="pointer-events-none absolute -bottom-28 right-10 h-40 w-40 rounded-full bg-[#1F6BFF]/20 blur-2xl" aria-hidden="true" />
+                <span className="pointer-events-none absolute -bottom-28 right-10 h-40 w-40 rounded-full bg-[#1B6FF2]/30 blur-2xl" aria-hidden="true" />
                 <div className="relative flex items-center justify-between gap-2">
                   <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/10">
                     <FileText className="h-[18px] w-[18px]" aria-hidden="true" />
@@ -952,7 +956,7 @@ export default function AdminOverviewDashboard() {
                       download
                       aria-label={t("Unduh data permohonan (CSV)", "Download request data (CSV)")}
                       title={t("Unduh data permohonan (CSV)", "Download request data (CSV)")}
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#111318] transition-all hover:-translate-y-0.5 hover:bg-[#E9ECF1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#0E234B] transition-all hover:-translate-y-0.5 hover:bg-[#EEF4FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                     >
                       <Download className="h-4 w-4" aria-hidden="true" />
                     </a>
@@ -960,10 +964,10 @@ export default function AdminOverviewDashboard() {
                   </div>
                 </div>
                 <div className="relative mt-6">
-                  <span className="inline-flex rounded-full bg-white/10 px-2.5 py-1 text-[10px] text-white/75">
+                  <span className="inline-flex rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-medium text-blue-100">
                     {fmt(leadTotal)} {t("permohonan", leadTotal === 1 ? "request" : "requests")} · CSV
                   </span>
-                  <h2 className="mt-2 text-[21px] font-medium leading-tight text-white">{t("Laporan Permohonan", "Requests Report")}</h2>
+                  <h2 className="mt-2 font-display text-[21px] font-semibold leading-tight text-white">{t("Laporan Permohonan", "Requests Report")}</h2>
                 </div>
               </section>
             </div>
@@ -987,13 +991,13 @@ export default function AdminOverviewDashboard() {
               ) : (
                 <div className="grid gap-6 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.6fr)]">
                   <div className="flex flex-col">
-                    <span className="w-fit rounded-full bg-[#111318] px-3 py-1 text-[11px] font-medium text-white">Total</span>
-                    <div className="mt-3 font-display text-[38px] font-medium leading-none tracking-tight text-[#111318]">
+                    <span className="w-fit rounded-full bg-[#0E234B] px-3 py-1 text-[11px] font-medium text-white">Total</span>
+                    <div className="mt-3 font-display text-[38px] font-bold leading-none tracking-tight text-[#0E234B]">
                       <CountUp value={leadTotal} />
                     </div>
-                    <p className="mt-2 text-[12px] leading-relaxed text-[#8A8F98]">{t("permohonan demo sejak awal", "demo requests since the start")}</p>
+                    <p className="mt-2 text-[12px] leading-relaxed text-slate-500">{t("permohonan demo sejak awal", "demo requests since the start")}</p>
                     <div className="mt-5">
-                      <div className={cn("font-display text-[30px] font-medium leading-none", deltaTone === "down" ? "text-[#B42318]" : "text-[#1F6BFF]")}>{deltaText}</div>
+                      <div className={cn("font-display text-[30px] font-bold leading-none", deltaTone === "down" ? "text-[#B42318]" : "text-[#1B6FF2]")}>{deltaText}</div>
                       <p className="mt-1 text-[12px] text-[#8A8F98]">
                         {t("permohonan 7 hari terakhir dibanding 7 hari sebelumnya", "requests in the last 7 days vs. the previous 7 days")}
                       </p>
@@ -1075,14 +1079,14 @@ export default function AdminOverviewDashboard() {
                     <li key={lead.id}>
                       <Link
                         href={`/admin/leads?lead=${encodeURIComponent(lead.id)}`}
-                        className={cn("group flex items-center gap-3 rounded-2xl bg-[#F7F8FA] px-3 py-2.5 transition-colors hover:bg-[#EEF0F3]", focusRing)}
+                        className={cn("group flex items-center gap-3 rounded-2xl bg-[#F4F8FD] px-3 py-2.5 transition-all duration-200 hover:bg-[#E8F1FC]", focusRing)}
                       >
-                        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#111318] text-[12px] font-bold text-white">
+                        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0E234B] text-[12px] font-bold text-white">
                           {getInitials(lead.name)}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[13px] font-semibold text-[#111318]">{lead.name}</span>
-                          <span className="block truncate text-[11px] text-[#8A8F98]">{lead.institution || institutionName(lead.institutionType, t) || "-"}</span>
+                          <span className="block truncate text-[13px] font-semibold text-[#0E234B]">{lead.name}</span>
+                          <span className="block truncate text-[11px] text-slate-500">{lead.institution || institutionName(lead.institutionType, t) || "-"}</span>
                         </span>
                         <span className="flex shrink-0 flex-col items-end gap-1">
                           <StatusBadge type={lead.status} className="px-2 text-[10px]" />
@@ -1111,14 +1115,14 @@ export default function AdminOverviewDashboard() {
                     const done = order.specimensCount > 0 && order.receivedSpecimensCount >= order.specimensCount;
                     const progress = order.specimensCount > 0 ? (order.receivedSpecimensCount / order.specimensCount) * 100 : 0;
                     return (
-                      <li key={order.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-2xl bg-[#F7F8FA] px-3 py-2.5">
-                        <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#1F6BFF] text-white">
+                      <li key={order.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-2xl bg-[#F4F8FD] px-3 py-2.5 transition-colors hover:bg-[#E8F1FC]">
+                        <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#1B6FF2] text-white shadow-xs">
                           <FlaskConical className="h-4 w-4" aria-hidden="true" />
                         </span>
                         <div className="min-w-0">
                           <div className="flex min-w-0 flex-wrap items-center gap-x-2">
-                            <span className="truncate text-[13px] font-semibold text-[#111318]">{order.patientName}</span>
-                            <span className="font-mono text-[11px] text-[#1F6BFF]">{order.orderNumber}</span>
+                            <span className="truncate text-[13px] font-semibold text-[#0E234B]">{order.patientName}</span>
+                            <span className="font-mono text-[11px] text-[#1B6FF2]">{order.orderNumber}</span>
                           </div>
                           <div className="truncate text-[11px] text-[#8A8F98]">
                             {order.physicianName} · {formatDateTime(order.orderedAt, locale)}
@@ -1162,11 +1166,11 @@ export default function AdminOverviewDashboard() {
                   return (
                     <div
                       key={row.label}
-                      className={cn("rounded-2xl px-3.5 py-3 transition-transform hover:-translate-y-0.5", row.tone === "dark" ? "bg-[#111318]" : row.tone === "blue" ? "" : "bg-[#F7F8FA]")}
+                      className={cn("rounded-2xl px-3.5 py-3 transition-transform hover:-translate-y-0.5", row.tone === "dark" ? "bg-[#0E234B]" : row.tone === "blue" ? "" : "bg-[#F4F8FD]")}
                       style={row.tone === "blue" ? STYLE_BLUE : undefined}
                     >
-                      <dt className={cn("text-[11px]", strong ? "text-white/75" : "text-[#8A8F98]")}>{row.label}</dt>
-                      <dd className={cn("mt-1 font-display text-[22px] font-medium leading-none", strong ? "text-white" : "text-[#111318]")}>
+                      <dt className={cn("text-[11px]", strong ? "text-white/80" : "text-slate-500")}>{row.label}</dt>
+                      <dd className={cn("mt-1 font-display text-[22px] font-bold leading-none", strong ? "text-white" : "text-[#0E234B]")}>
                         <CountUp value={row.value} />
                       </dd>
                     </div>
