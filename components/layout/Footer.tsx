@@ -77,8 +77,11 @@ export function Footer({ content = DEFAULT_FOOTER }: { content?: FooterContent }
 
             <div className="space-y-1 text-[11px] sm:text-xs text-white/80 font-normal leading-relaxed sm:translate-x-2 lg:translate-x-2.5">
               {t(content.copyrightId, content.copyrightEn) && <p>{t(content.copyrightId, content.copyrightEn)}</p>}
-              {(content.legal.showTerms || content.legal.showPrivacy) && (
-                <p className="flex items-center gap-1.5 text-white/70">
+              <p className="flex items-center gap-1.5 text-white/70">
+                <Link href="/artikel" className="hover:text-white transition-colors" data-testid="footer-artikel-link">
+                  {language === "ID" ? "Artikel" : "Articles"}
+                </Link>
+                {(content.legal.showTerms || content.legal.showPrivacy) && <span className="text-white/40">|</span>}
                   {content.legal.showTerms && (
                     <Link href="/terms" className="hover:text-white transition-colors">
                       {language === "ID" ? "Syarat & Ketentuan" : "Terms of Service"}
@@ -90,8 +93,7 @@ export function Footer({ content = DEFAULT_FOOTER }: { content?: FooterContent }
                       {language === "ID" ? "Kebijakan Privasi" : "Privacy Policy"}
                     </Link>
                   )}
-                </p>
-              )}
+              </p>
             </div>
           </div>
 
