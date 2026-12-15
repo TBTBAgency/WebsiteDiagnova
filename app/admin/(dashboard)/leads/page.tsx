@@ -1549,23 +1549,43 @@ export default function AdminLeadsPage() {
                             {t("Diaktifkan", "Activated")} {fmtDateTime(selectedLead.user.demoActivatedAt)} •{" "}
                             {t("Berlaku hingga", "Valid until")} <strong>{fmtDateTime(selectedLead.user.demoExpiresAt)}</strong>
                           </p>
+                          {/* Pilihan cepat + jumlah hari bebas 1-90 (sesuai batas backend) */}
+                          <div className="flex flex-wrap gap-1.5">
+                            {[3, 7, 14, 30, 60, 90].map((d) => (
+                              <button
+                                key={d}
+                                type="button"
+                                onClick={() => setExtendDays(d)}
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                                  extendDays === d
+                                    ? "bg-blue-600 text-white border-blue-600"
+                                    : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                                }`}
+                              >
+                                {d} {t("hari", "days")}
+                              </button>
+                            ))}
+                          </div>
                           <div className="flex flex-col sm:flex-row gap-2">
-                            <select
-                              value={extendDays}
-                              onChange={(e) => setExtendDays(parseInt(e.target.value, 10))}
-                              className="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800"
-                              aria-label={t("Durasi perpanjangan", "Extension duration")}
-                            >
-                              {[3, 7, 14, 30].map((d) => (
-                                <option key={d} value={d}>
-                                  {t(`Perpanjang ${d} hari`, `Extend by ${d} days`)}
-                                </option>
-                              ))}
-                            </select>
+                            <label className="flex-1 flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800">
+                              <span className="shrink-0 text-slate-500">{t("Perpanjang", "Extend by")}</span>
+                              <input
+                                type="number"
+                                min={1}
+                                max={90}
+                                step={1}
+                                value={Number.isFinite(extendDays) && extendDays > 0 ? extendDays : ""}
+                                onChange={(e) => setExtendDays(parseInt(e.target.value, 10))}
+                                className="w-16 bg-transparent font-semibold text-slate-900 focus:outline-hidden"
+                                aria-label={t("Durasi perpanjangan (hari)", "Extension duration (days)")}
+                                data-testid="extend-days-input"
+                              />
+                              <span className="text-slate-500">{t("hari (1–90)", "days (1–90)")}</span>
+                            </label>
                             <button
                               type="button"
                               onClick={handleExtendAccess}
-                              disabled={isExtending}
+                              disabled={isExtending || !(Number.isInteger(extendDays) && extendDays >= 1 && extendDays <= 90)}
                               className="py-2 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors disabled:opacity-50"
                             >
                               {isExtending ? t("Memproses...", "Processing...") : t("Perpanjang Akses", "Extend Access")}
