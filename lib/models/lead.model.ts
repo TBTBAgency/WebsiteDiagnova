@@ -48,10 +48,11 @@ export const STATUS_LABELS: Record<number, string> = {
 
 /**
  * Alur status lead (ketentuan bisnis demo request):
- *  - Form demo tersimpan            -> 2 (Dihubungi)            [otomatis, sistem]
- *  - Klien login pertama via Magic Link -> 2 -> 3 (Jadwal Demo) [otomatis, sistem, idempoten]
+ *  - Form demo tersimpan            -> 1 (Baru)                 [otomatis, sistem]
+ *  - Admin mengirim konfirmasi ke klien via WhatsApp / email
+ *                                   -> 1 -> 2 (Dihubungi)       [admin, saat tombol kirim diklik]
+ *  - Klien login pertama via Magic Link -> 1/2 -> 3 (Jadwal Demo) [otomatis, sistem, idempoten]
  *  - Admin konfirmasi demo selesai  -> 3 -> 4 (Selesai)         [manual, admin]
- * Status 1 (Baru) hanya ada pada data lama sebelum aturan ini; admin boleh memindahkannya ke 2.
  * Kedaluwarsa akses demo TIDAK mengubah status.
  */
 export const LEAD_STATUS = {
@@ -210,7 +211,9 @@ export async function createLead(input: DemoRequestInput): Promise<DemoRequestRe
       notes: input.notes && input.notes.trim() !== "" ? input.notes.trim() : null,
       requestedDemoDate: requestedDate,
       demoDate: requestedDate,
-      status: LEAD_STATUS.CONTACTED, // Ketentuan bisnis: form tersimpan => Dihubungi
+      // Ketentuan bisnis: form tersimpan => Baru. Menjadi Dihubungi setelah admin
+      // mengirim konfirmasi ke klien via WhatsApp / email.
+      status: LEAD_STATUS.NEW,
       approvalStatus: PrismaLeadApprovalStatus.PENDING,
       // Durasi akses standar (dapat dipilih admin saat approval: 3 / 7 / 14 hari / 1 bulan).
       demoDurationDays: DEFAULT_DEMO_DURATION_DAYS,

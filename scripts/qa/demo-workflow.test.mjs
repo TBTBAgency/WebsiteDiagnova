@@ -99,17 +99,23 @@ async function main() {
   const admin = await adminLogin();
   check("admin login", admin.startsWith("diagnova_session="));
 
-  console.log("== 1. Form submission -> Dihubungi");
+  console.log("== 1. Form submission -> Baru");
   const emailA = `qa-a-${RUN}@example.test`;
   const sub = await submitDemo(emailA, { requestedDemoDate: new Date(Date.now() + 86400000).toISOString() });
   check("POST /api/request-demo -> 201", sub.status === 201, JSON.stringify(sub.body));
   const leadA = sub.body?.data?.id;
   createdLeadIds.push(leadA);
-  check("new lead status = 2 (Dihubungi)", (await leadStatus(leadA)) === 2);
+  check("new lead status = 1 (Baru)", (await leadStatus(leadA)) === 1);
   check("LEAD_CREATED audit recorded", (await countAudit(leadA, "LEAD_CREATED")) === 1);
 
   const badDate = await submitDemo(`qa-bad-${RUN}@example.test`, { requestedDemoDate: "bukan-tanggal" });
   check("invalid date -> 400 (not 500)", badDate.status === 400, `got ${badDate.status}`);
+  const pastDate = await submitDemo(`qa-past-${RUN}@example.test`, { requestedDemoDate: new Date(Date.now() - 7 * 86400000).toISOString() });
+  check("past demo date -> 400 with per-field error", pastDate.status === 400 && !!pastDate.body?.errors?.requestedDemoDate, `got ${pastDate.status}`);
+
+  console.log("== 1b. Confirmation sent via WhatsApp/email -> Dihubungi");
+  const contacted = await adminCall(admin, "PATCH", `/api/admin/leads/${leadA}`, { status: 2 });
+  check("Baru -> Dihubungi (200)", contacted.status === 200 && (await leadStatus(leadA)) === 2, JSON.stringify(contacted.body));
 
   console.log("== 2. Approval does not change status");
   const ap = await adminCall(admin, "POST", `/api/admin/leads/${leadA}/approve`, { durationDays: 7 });
@@ -194,7 +200,7 @@ async function main() {
   const second = await consume(tokenA3);
   check("login with the new link succeeds", second.status === 303 && second.cookie.startsWith("diagnova_session="));
   check("status stays 3 after repeated login", (await leadStatus(leadA)) === 3);
-  check("only one automatic status transition recorded", (await countAudit(leadA, "LEAD_STATUS_CHANGED")) === 1);
+  check("one manual + one automatic status transition recorded", (await countAudit(leadA, "LEAD_STATUS_CHANGED")) === 2);
 
   console.log("== 7. Concurrent first use: token consumed once, status changes once");
   const ap4 = await adminCall(admin, "POST", `/api/admin/leads/${leadA}/approve`, { durationDays: 7 });
@@ -204,7 +210,7 @@ async function main() {
   const wins = results.filter((r) => r.cookie.startsWith("diagnova_session=")).length;
   check("at least one of 3 parallel requests signs in, none errors with 5xx", wins >= 1 && results.every((r) => r.status === 303), `wins=${wins}`);
   check("token consumed exactly once", (await countAudit(leadA, "MAGIC_LINK_CONSUMED")) - consumedBefore === 1);
-  check("still only one automatic status transition", (await countAudit(leadA, "LEAD_STATUS_CHANGED")) === 1);
+  check("still only one automatic status transition", (await countAudit(leadA, "LEAD_STATUS_CHANGED")) === 2);
 
   console.log("== 8. Controlled status changes");
   const back = await adminCall(admin, "PATCH", `/api/admin/leads/${leadA}`, { status: 2 });
@@ -237,7 +243,7 @@ async function main() {
   const apB = await adminCall(admin, "POST", `/api/admin/leads/${leadB}/approve`, { durationDays: 3 });
   const tokenB = tokenOf(apB.body?.data?.magicLinkUrl);
   const loginB = await consume(tokenB);
-  check("lead B first login -> status 3", (await leadStatus(leadB)) === 3);
+  check("lead B still Baru (link sent outside the panel): first login -> status 3", (await leadStatus(leadB)) === 3);
   await prisma.user.update({ where: { email: emailB }, data: { demoExpiresAt: new Date(Date.now() - 60000) } });
   const reloginExpired = await consume(tokenB);
   check("re-login after access ended -> /demo-expired", reloginExpired.location.endsWith("/demo-expired") && !reloginExpired.cookie, reloginExpired.location);
@@ -257,7 +263,7 @@ async function main() {
   await adminCall(admin, "POST", `/api/admin/leads/${leadC}/reject`, { rejectionReason: "QA reject" });
   const afterReject = await consume(tokenOf(apC.body?.data?.magicLinkUrl));
   check("link unusable after rejection", afterReject.location.includes("error="), afterReject.location);
-  check("rejected lead status unchanged (2)", (await leadStatus(leadC)) === 2);
+  check("rejected lead status unchanged (1)", (await leadStatus(leadC)) === 1);
 
   const emailD = `qa-d-${RUN}@example.test`;
   const leadD = (await submitDemo(emailD)).body?.data?.id;

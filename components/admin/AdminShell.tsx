@@ -11,6 +11,7 @@ import {
   ExternalLink,
   Globe,
   Globe2,
+  Newspaper,
   KeyRound,
   Layers,
   LayoutDashboard,
@@ -102,6 +103,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       { name: "Pusat Konten", en: "Content Hub", href: "/admin/cms", icon: Globe },
       { name: "Halaman & Section", en: "Pages & Sections", href: "/admin/page-sections", icon: Layers },
       { name: "Konten Global", en: "Global Content", href: "/admin/site-content", icon: Globe2 },
+      { name: "Artikel", en: "Articles", href: "/admin/articles", icon: Newspaper },
     ],
   },
   {
@@ -120,7 +122,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
 const HEADER_PILLS: { name: string; en: string; href: string; match: string[] }[] = [
   { name: "Dashboard", en: "Dashboard", href: "/admin/dashboard", match: ["/admin/dashboard"] },
   { name: "Permohonan Demo", en: "Demo Requests", href: "/admin/leads", match: ["/admin/leads"] },
-  { name: "Konten Website", en: "Website Content", href: "/admin/cms", match: ["/admin/cms", "/admin/page-sections", "/admin/site-content"] },
+  { name: "Konten Website", en: "Website Content", href: "/admin/cms", match: ["/admin/cms", "/admin/page-sections", "/admin/site-content", "/admin/articles"] },
   { name: "Sistem", en: "System", href: "/admin/users", match: ["/admin/users", "/admin/audit-logs"] },
 ];
 

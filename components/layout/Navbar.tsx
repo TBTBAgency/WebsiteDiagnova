@@ -21,6 +21,7 @@ import {
   Microscope,
   FlaskConical,
   HeartPulse,
+  Newspaper,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AnnouncementBar } from "./AnnouncementBar";
@@ -77,6 +78,12 @@ function getNavItems(lang: "ID" | "EN"): NavItem[] {
             description: "Pemanfaatan insight data lab untuk mendukung efisiensi & Nova AI",
             href: "/platform#analytics",
             icon: <Sparkles className="h-4 w-4 text-nova-blue" />,
+          },
+          {
+            title: "Artikel",
+            description: "Wawasan & kabar terbaru seputar laboratorium dan layanan kesehatan digital",
+            href: "/artikel",
+            icon: <Newspaper className="h-4 w-4 text-diagnova-blue" />,
           },
         ],
       },
@@ -262,6 +269,12 @@ function getNavItems(lang: "ID" | "EN"): NavItem[] {
           description: "Leverage lab data insights to drive efficiency & power Nova AI",
           href: "/platform#analytics",
           icon: <Sparkles className="h-4 w-4 text-nova-blue" />,
+        },
+        {
+          title: "Articles",
+          description: "Insights & latest news on laboratories and digital healthcare",
+          href: "/artikel",
+          icon: <Newspaper className="h-4 w-4 text-diagnova-blue" />,
         },
       ],
     },
@@ -543,6 +556,7 @@ const NAV_ICON_COMPONENTS: Record<string, React.ComponentType<{ className?: stri
   "flask-conical": FlaskConical,
   "heart-pulse": HeartPulse,
   network: Network,
+  newspaper: Newspaper,
 };
 
 /** Hanya kelas warna teks Tailwind yang diizinkan dari data CMS. */
@@ -579,6 +593,8 @@ function getNavIcon(iconName?: string | null, iconColor?: string | null) {
       return <HeartPulse className="h-4 w-4 text-rose-500" />;
     case "network":
       return <Network className="h-4 w-4 text-diagnova-blue" />;
+    case "newspaper":
+      return <Newspaper className="h-4 w-4 text-diagnova-blue" />;
     default:
       return <Layers className="h-4 w-4 text-diagnova-blue" />;
   }
@@ -648,6 +664,11 @@ export function Navbar({
               : undefined,
         }))
       : getNavItems(language);
+  // Artikel ada sebagai submenu Platform (desktop). Menu HP tidak menampilkan submenu,
+  // jadi di HP Artikel ditambahkan sebagai item tersendiri bila belum ada di menu utama.
+  const mobileNavItems: NavItem[] = navItems.some((item) => item.href === "/artikel")
+    ? navItems
+    : [...navItems, { id: "mobile-artikel", label: language === "ID" ? "Artikel" : "Articles", href: "/artikel" }];
 
   const updateProgress = (y: number) => {
     if (!progressBarRef.current) return;
@@ -783,7 +804,7 @@ export function Navbar({
         </div>
 
         {/* Center: Desktop Navigation Links */}
-        <nav className="hidden items-center justify-center gap-7 xl:gap-10 lg:flex shrink-0">
+        <nav className="hidden items-center justify-center gap-4 xl:gap-10 lg:flex shrink-0">
           {navItems.map((item) => (
             <div
               key={item.id ?? item.label}
@@ -848,7 +869,7 @@ export function Navbar({
         </nav>
 
         {/* Right Section: Language Switcher & Request Demo Button */}
-        <div className="hidden items-center justify-end gap-4 lg:flex flex-1">
+        <div className="hidden items-center justify-end gap-4 pl-5 lg:flex flex-1">
           {/* Animated Smooth Language Switcher */}
           <LanguageSwitcher language={language} setLanguage={setLanguage} />
 
@@ -890,7 +911,7 @@ export function Navbar({
       {mobileMenuOpen && (
         <div className="lg:hidden border-t border-slate-200/80 bg-white px-5 py-4 shadow-xl">
           <nav className="space-y-1.5" aria-label="Mobile Navigation">
-            {navItems.map((item) => {
+            {mobileNavItems.map((item) => {
               const isActive =
                 pathname === item.href || pathname.startsWith(item.href + "/");
               return (

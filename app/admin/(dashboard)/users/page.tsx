@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Users,
   Plus,
@@ -29,6 +29,31 @@ import {
 import { SafeUser } from "@/lib/models/user.model";
 import { useAdminLang } from "@/components/admin/AdminLanguage";
 
+/** Pesan error di dalam modal; digulir ke tampilan saat muncul agar langsung terlihat. */
+function ModalErrorBanner({ message, onClose }: { message: string; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (message) ref.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [message]);
+  if (!message) return null;
+  return (
+    <div
+      ref={ref}
+      role="alert"
+      data-testid="modal-error"
+      className="flex items-start justify-between gap-2 p-3 rounded-2xl bg-rose-50 border border-rose-300 text-xs text-rose-800"
+    >
+      <div className="flex items-start gap-2">
+        <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-rose-600" />
+        <span className="font-medium">{message}</span>
+      </div>
+      <button type="button" onClick={onClose} className="text-rose-600 hover:text-rose-800" aria-label="Tutup">
+        <X className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
 export default function AdminUsersPage() {
   const { t, locale, lang } = useAdminLang();
   const [users, setUsers] = useState<SafeUser[]>([]);
@@ -38,6 +63,9 @@ export default function AdminUsersPage() {
   // Notification banners
   const [successMessage, setSuccessMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  // Error dari form di dalam modal (tambah / edit) ditampilkan DI DALAM modal, bukan di
+  // halaman di belakangnya, agar tidak tertutup overlay (mis. "email sudah terdaftar").
+  const [modalError, setModalError] = useState("");
 
   // Modal Tambah User
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -138,6 +166,7 @@ export default function AdminUsersPage() {
     e.preventDefault();
     setIsSubmitting(true);
     setErrorMessage("");
+    setModalError("");
     setSuccessMessage("");
 
     try {
@@ -163,11 +192,11 @@ export default function AdminUsersPage() {
         setIsAddModalOpen(false);
         fetchUsers();
       } else {
-        setErrorMessage(json.message || t("Gagal menambahkan pengguna.", "Failed to add user."));
+        setModalError(json.message || t("Gagal menambahkan pengguna.", "Failed to add user."));
       }
     } catch (err) {
       console.error("Error creating user:", err);
-      setErrorMessage(t("Terjadi kesalahan jaringan.", "A network error occurred."));
+      setModalError(t("Terjadi kesalahan jaringan.", "A network error occurred."));
     } finally {
       setIsSubmitting(false);
     }
@@ -183,6 +212,7 @@ export default function AdminUsersPage() {
       status: user.status ?? 1,
       demoDurationDays: user.demoDurationDays ?? 7,
     });
+    setModalError("");
     setIsEditModalOpen(true);
   };
 
@@ -192,6 +222,7 @@ export default function AdminUsersPage() {
 
     setIsSubmitting(true);
     setErrorMessage("");
+    setModalError("");
     setSuccessMessage("");
 
     try {
@@ -214,11 +245,11 @@ export default function AdminUsersPage() {
         setEditingUser(null);
         fetchUsers();
       } else {
-        setErrorMessage(json.message || t("Gagal memperbarui data pengguna.", "Failed to update user."));
+        setModalError(json.message || t("Gagal memperbarui data pengguna.", "Failed to update user."));
       }
     } catch (err) {
       console.error("Error updating user:", err);
-      setErrorMessage(t("Terjadi kesalahan jaringan.", "A network error occurred."));
+      setModalError(t("Terjadi kesalahan jaringan.", "A network error occurred."));
     } finally {
       setIsSubmitting(false);
     }
@@ -389,6 +420,7 @@ export default function AdminUsersPage() {
             onClick={() => {
               setIsAddModalOpen(true);
               setErrorMessage("");
+              setModalError("");
               setSuccessMessage("");
             }}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white transition-colors shadow-xs"
@@ -692,7 +724,7 @@ export default function AdminUsersPage() {
       {/* MODAL PENAMBAHAN USER (HANYA ROLE USER) */}
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="relative w-full max-w-lg bg-white border border-slate-200 rounded-3xl shadow-2xl overflow-hidden animate-in fade-in duration-200">
+          <div className="relative w-full max-w-lg max-h-[calc(100vh-2rem)] overflow-y-auto bg-white border border-slate-200 rounded-3xl shadow-2xl animate-in fade-in duration-200">
             {/* Modal Header */}
             <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
               <div className="flex items-center gap-2.5">
@@ -882,6 +914,8 @@ export default function AdminUsersPage() {
                 </div>
               </div>
 
+              <ModalErrorBanner message={modalError} onClose={() => setModalError("")} />
+
               {/* Action Buttons */}
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
                 <button
@@ -907,7 +941,7 @@ export default function AdminUsersPage() {
       {/* MODAL EDIT USER */}
       {isEditModalOpen && editingUser && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="relative w-full max-w-lg bg-white border border-slate-200 rounded-3xl shadow-2xl overflow-hidden animate-in fade-in duration-200">
+          <div className="relative w-full max-w-lg max-h-[calc(100vh-2rem)] overflow-y-auto bg-white border border-slate-200 rounded-3xl shadow-2xl animate-in fade-in duration-200">
             {/* Modal Header */}
             <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
               <div className="flex items-center gap-2.5">
@@ -1032,6 +1066,8 @@ export default function AdminUsersPage() {
                   </select>
                 </div>
               </div>
+
+              <ModalErrorBanner message={modalError} onClose={() => setModalError("")} />
 
               {/* Action Buttons */}
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">

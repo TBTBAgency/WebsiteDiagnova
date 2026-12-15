@@ -146,7 +146,7 @@ export async function inspectMagicLink(
  * Aturan:
  *  - Token sekali pakai; konsumsi dilakukan atomik (aman dari race / klik ganda).
  *  - Kegagalan login tidak mengubah status lead.
- *  - Login pertama yang berhasil memindahkan lead Dihubungi (2) -> Jadwal Demo (3);
+ *  - Login pertama yang berhasil memindahkan lead Baru (1) / Dihubungi (2) -> Jadwal Demo (3);
  *    login berikutnya tidak menimbulkan transisi baru.
  *  - Kedaluwarsa akses demo tidak mengubah status lead.
  */
@@ -295,19 +295,22 @@ export async function verifyAndConsumeMagicLink(
     userAgent,
   });
 
-  // Login pertama yang berhasil: Dihubungi -> Jadwal Demo (atomik & idempoten)
-  const transitioned = await transitionLeadStatus(
-    magicRecord.leadId,
-    LEAD_STATUS.CONTACTED,
-    LEAD_STATUS.SCHEDULED
-  );
+  // Login pertama yang berhasil: Dihubungi -> Jadwal Demo (atomik & idempoten).
+  // Lead yang masih Baru juga dipindahkan: tautan bisa saja dikirim admin tanpa lewat
+  // tombol kirim di panel (mis. disalin manual), padahal klien jelas sudah dihubungi.
+  let fromStatus: number = LEAD_STATUS.CONTACTED;
+  let transitioned = await transitionLeadStatus(magicRecord.leadId, LEAD_STATUS.CONTACTED, LEAD_STATUS.SCHEDULED);
+  if (!transitioned) {
+    fromStatus = LEAD_STATUS.NEW;
+    transitioned = await transitionLeadStatus(magicRecord.leadId, LEAD_STATUS.NEW, LEAD_STATUS.SCHEDULED);
+  }
   if (transitioned) {
     await recordAuditLog({
       userId: user.id,
       action: "LEAD_STATUS_CHANGED",
       entity: "Lead",
       recordId: magicRecord.leadId,
-      oldValue: { status: LEAD_STATUS.CONTACTED },
+      oldValue: { status: fromStatus },
       newValue: { status: LEAD_STATUS.SCHEDULED, trigger: "FIRST_MAGIC_LINK_LOGIN" },
       ipAddress: clientIp,
       userAgent,

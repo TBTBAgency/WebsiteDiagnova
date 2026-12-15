@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, Suspense } from "react";
+import React, { useState, useRef, useEffect, Suspense } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
@@ -26,6 +26,12 @@ import { demoRequestSchema } from "@/lib/validations";
 import { InstitutionType } from "@/types";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { cn } from "@/lib/utils";
+
+/** Waktu lokal sekarang dalam format input datetime-local ("YYYY-MM-DDTHH:mm"). */
+function nowForDateTimeInput(): string {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
 
 // ─── Trust Marquee using Exact Home Page Logos & Slow-Down Hover Animation ───
 function TrustMarquee({ language }: { language: "ID" | "EN" }) {
@@ -125,6 +131,10 @@ function RequestDemoForm() {
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // Batas bawah kalender = waktu sekarang di perangkat pemohon. Diisi setelah mount
+  // (bukan saat render server) agar tidak terjadi hydration mismatch.
+  const [minDemoDate, setMinDemoDate] = useState("");
+  useEffect(() => setMinDemoDate(nowForDateTimeInput()), []);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const [submitMessage, setSubmitMessage] = useState("");
@@ -166,7 +176,13 @@ function RequestDemoForm() {
       const response = await fetch("/api/request-demo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(result.data),
+        // Input datetime-local tidak membawa zona waktu ("2026-12-17T08:43"). Server Vercel
+        // berjalan di UTC sehingga akan membacanya 7 jam lebih lambat dari WIB. Kirim sebagai
+        // ISO lengkap berdasarkan zona waktu perangkat pemohon.
+        body: JSON.stringify({
+          ...result.data,
+          demoDate: result.data.demoDate ? new Date(result.data.demoDate).toISOString() : "",
+        }),
       });
 
       const data = await response.json();
@@ -487,9 +503,23 @@ function RequestDemoForm() {
               name="demoDate"
               value={formData.demoDate}
               onChange={handleChange}
-              className="w-full h-10 rounded-xl border border-slate-200/90 bg-white pl-9 pr-3 text-xs sm:text-sm text-slate-800 transition-all duration-150 hover:border-slate-300 hover:bg-slate-50/30 focus:border-[#2568BA] focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-500/10"
+              min={minDemoDate || undefined}
+              onFocus={() => setMinDemoDate(nowForDateTimeInput())}
+              className={cn(
+                "w-full h-10 rounded-xl border bg-white pl-9 pr-3 text-xs sm:text-sm text-slate-800 transition-all duration-150",
+                errors.demoDate
+                  ? "border-rose-300 ring-4 ring-rose-100/60 bg-rose-50/20"
+                  : "border-slate-200/90 hover:border-slate-300 hover:bg-slate-50/30 focus:border-[#2568BA] focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-500/10"
+              )}
             />
           </div>
+          {errors.demoDate && (
+            <p className="text-[11px] text-rose-600">
+              {language === "ID"
+                ? errors.demoDate
+                : "The demo date cannot be in the past. Choose today or a later date."}
+            </p>
+          )}
         </div>
 
         {/* Analyzer / Notes */}

@@ -6,6 +6,23 @@ import { checkRateLimit } from "@/lib/rate-limit";
 export const dynamic = "force-dynamic";
 
 /**
+ * Host yang benar-benar dipakai browser (mis. "10.10.23.229:3001" atau domain Vercel).
+ * `request.nextUrl.host` tidak dapat diandalkan: saat dev server dijalankan dengan
+ * `-H 0.0.0.0` nilainya "0.0.0.0:3001"/"localhost", bukan alamat yang dibuka klien.
+ */
+function getRequestHost(request: NextRequest): string {
+  const forwarded = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  return forwarded || request.headers.get("host") || request.nextUrl.host;
+}
+
+/** Origin publik untuk redirect, mengikuti host yang dipakai browser. */
+function getRequestOrigin(request: NextRequest): string {
+  const proto =
+    request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || request.nextUrl.protocol.replace(":", "");
+  return `${proto}://${getRequestHost(request)}`;
+}
+
+/**
  * Same-origin check yang tahan terhadap `Origin: null` (dikirim browser bila referrer
  * policy halaman sangat ketat). Bila Origin tidak dapat dipakai, gunakan Sec-Fetch-Site.
  */
@@ -13,7 +30,7 @@ function isSameOriginRequest(request: NextRequest): boolean {
   const origin = request.headers.get("origin");
   if (origin && origin !== "null") {
     try {
-      return new URL(origin).host === request.nextUrl.host;
+      return new URL(origin).host === getRequestHost(request);
     } catch {
       return false;
     }
@@ -31,7 +48,8 @@ function isSameOriginRequest(request: NextRequest): boolean {
  * pemindai email (GET) tidak pernah menghabiskan token.
  */
 export async function POST(request: NextRequest) {
-  const verifyPage = new URL("/auth/verify-magic-link", request.url);
+  const baseUrl = getRequestOrigin(request);
+  const verifyPage = new URL("/auth/verify-magic-link", baseUrl);
 
   // Tolak form lintas situs (login CSRF)
   if (!isSameOriginRequest(request)) {
@@ -59,11 +77,11 @@ export async function POST(request: NextRequest) {
   const result = await verifyAndConsumeMagicLink(token, ipAddress, userAgent);
 
   if (result.success) {
-    return NextResponse.redirect(new URL(result.redirectUrl, request.url), 303);
+    return NextResponse.redirect(new URL(result.redirectUrl, baseUrl), 303);
   }
 
   if (result.reason === "demo_expired") {
-    return NextResponse.redirect(new URL("/demo-expired", request.url), 303);
+    return NextResponse.redirect(new URL("/demo-expired", baseUrl), 303);
   }
 
   verifyPage.searchParams.set("error", result.reason);

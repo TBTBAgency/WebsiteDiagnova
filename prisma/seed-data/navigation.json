@@ -73,6 +73,19 @@
           "iconColor": "text-nova-blue",
           "sortOrder": 5,
           "isActive": true
+        },
+        {
+          "id": "nav-platform-artikel",
+          "labelId": "Artikel",
+          "labelEn": "Articles",
+          "descriptionId": "Wawasan & kabar terbaru seputar laboratorium dan layanan kesehatan digital",
+          "descriptionEn": "Insights & latest news on laboratories and digital healthcare",
+          "url": "/artikel",
+          "sectionKey": null,
+          "iconName": "newspaper",
+          "iconColor": "text-diagnova-blue",
+          "sortOrder": 6,
+          "isActive": true
         }
       ]
     },

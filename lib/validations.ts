@@ -21,6 +21,18 @@ const optionalDateString = z
   .optional()
   .nullable();
 
+/** Toleransi selisih jam perangkat pemohon vs server saat memeriksa tanggal lampau. */
+const PAST_DATE_TOLERANCE_MS = 10 * 60 * 1000;
+
+/**
+ * Tanggal pilihan demo dari form publik: opsional, tetapi bila diisi tidak boleh
+ * sudah lewat (paling cepat hari ini, jam sekarang).
+ */
+const optionalFutureDateString = optionalDateString.refine(
+  (v) => !v || Date.parse(v) >= Date.now() - PAST_DATE_TOLERANCE_MS,
+  "Tanggal demo tidak boleh sudah lewat. Pilih hari ini atau tanggal setelahnya."
+);
+
 export const demoRequestSchema = z.object({
   name: z
     .string()
@@ -46,8 +58,8 @@ export const demoRequestSchema = z.object({
       "Format nomor telepon hanya boleh berisi angka dan tanda (+, -, space)"
     ),
   institutionType: institutionTypeEnum,
-  requestedDemoDate: optionalDateString,
-  demoDate: optionalDateString,
+  requestedDemoDate: optionalFutureDateString,
+  demoDate: optionalFutureDateString,
   notes: z
     .string()
     .max(1000, "Catatan maksimal 1000 karakter")
