@@ -124,8 +124,14 @@ export default function AdminArticlesPage() {
 
   const patch = (p: Partial<FormState>) => setForm((cur) => ({ ...cur, ...p }));
 
+  // Tombol di bawah form menentukan status: "Simpan sebagai Draft" atau "Simpan & Terbitkan".
+  // Enter di kolom input memicu tombol submit pertama (Draft), jadi tidak ada terbit tanpa sengaja.
+  const publishIntentRef = useRef(false);
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const isPublished = publishIntentRef.current;
+    publishIntentRef.current = false;
     setIsSaving(true);
     setModalError("");
     setSuccessMessage("");
@@ -134,7 +140,7 @@ export default function AdminArticlesPage() {
       const res = await fetch(editingId ? `/api/admin/articles/${editingId}` : "/api/admin/articles", {
         method: editingId ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, slug: slugTouched ? form.slug : "" }),
+        body: JSON.stringify({ ...form, isPublished, slug: slugTouched ? form.slug : "" }),
       });
       const json = await res.json().catch(() => null);
       if (res.ok && json?.success) {
@@ -402,41 +408,15 @@ export default function AdminArticlesPage() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="font-semibold text-slate-700">{t("Penulis", "Author")}</label>
-                  <input
-                    type="text"
-                    value={form.authorName}
-                    onChange={(e) => patch({ authorName: e.target.value })}
-                    placeholder={t("Contoh: Tim Diagnova", "Example: Diagnova Team")}
-                    className={inputCls}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="font-semibold text-slate-700">{t("Status", "Status")}</label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {[
-                      { v: false, label: t("Draft", "Draft") },
-                      { v: true, label: t("Terbitkan", "Publish") },
-                    ].map((o) => (
-                      <button
-                        key={String(o.v)}
-                        type="button"
-                        onClick={() => patch({ isPublished: o.v })}
-                        className={`py-2 rounded-xl font-semibold border ${
-                          form.isPublished === o.v
-                            ? o.v
-                              ? "bg-emerald-600 text-white border-emerald-600"
-                              : "bg-slate-800 text-white border-slate-800"
-                            : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
-                        }`}
-                      >
-                        {o.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+              <div className="space-y-1">
+                <label className="font-semibold text-slate-700">{t("Penulis", "Author")}</label>
+                <input
+                  type="text"
+                  value={form.authorName}
+                  onChange={(e) => patch({ authorName: e.target.value })}
+                  placeholder={t("Contoh: Tim Diagnova", "Example: Diagnova Team")}
+                  className={inputCls}
+                />
               </div>
 
               <div className="space-y-1">
@@ -517,7 +497,15 @@ export default function AdminArticlesPage() {
                 </div>
               )}
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2.5">
+                {editingId && (
+                  <span className="mr-auto text-[11px] text-slate-500">
+                    {t("Status saat ini:", "Current status:")}{" "}
+                    <span className={`font-semibold ${form.isPublished ? "text-emerald-700" : "text-slate-700"}`}>
+                      {form.isPublished ? t("Terbit", "Published") : t("Draft", "Draft")}
+                    </span>
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={() => setEditorOpen(false)}
@@ -528,13 +516,23 @@ export default function AdminArticlesPage() {
                 <button
                   type="submit"
                   disabled={isSaving}
+                  onClick={() => (publishIntentRef.current = false)}
+                  title={
+                    editingId && form.isPublished
+                      ? t("Artikel akan ditarik dari halaman publik", "The article will be removed from the public site")
+                      : undefined
+                  }
+                  className="px-4 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 font-semibold text-slate-800 disabled:opacity-50"
+                >
+                  {t("Simpan sebagai Draft", "Save as Draft")}
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  onClick={() => (publishIntentRef.current = true)}
                   className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 font-semibold text-white disabled:opacity-50 shadow-xs"
                 >
-                  {isSaving
-                    ? t("Menyimpan...", "Saving...")
-                    : form.isPublished
-                    ? t("Simpan & Terbitkan", "Save & Publish")
-                    : t("Simpan Draft", "Save Draft")}
+                  {isSaving ? t("Menyimpan...", "Saving...") : t("Simpan & Terbitkan", "Save & Publish")}
                 </button>
               </div>
             </form>
