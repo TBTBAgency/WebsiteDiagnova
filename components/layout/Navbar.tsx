@@ -79,12 +79,6 @@ function getNavItems(lang: "ID" | "EN"): NavItem[] {
             href: "/platform#analytics",
             icon: <Sparkles className="h-4 w-4 text-nova-blue" />,
           },
-          {
-            title: "Artikel",
-            description: "Wawasan & kabar terbaru seputar laboratorium dan layanan kesehatan digital",
-            href: "/artikel",
-            icon: <Newspaper className="h-4 w-4 text-diagnova-blue" />,
-          },
         ],
       },
       {
@@ -269,12 +263,6 @@ function getNavItems(lang: "ID" | "EN"): NavItem[] {
           description: "Leverage lab data insights to drive efficiency & power Nova AI",
           href: "/platform#analytics",
           icon: <Sparkles className="h-4 w-4 text-nova-blue" />,
-        },
-        {
-          title: "Articles",
-          description: "Insights & latest news on laboratories and digital healthcare",
-          href: "/artikel",
-          icon: <Newspaper className="h-4 w-4 text-diagnova-blue" />,
         },
       ],
     },
@@ -645,7 +633,7 @@ export function Navbar({
   // Data dari server dipakai apa adanya (perubahan admin langsung tampil, termasuk bila semua
   // submenu disembunyikan); navigasi bawaan hanya bila CMS tidak tersedia.
   const cmsMenus: any[] | null = initialMenus !== undefined ? initialMenus : dbMenus;
-  const navItems: NavItem[] =
+  const baseNavItems: NavItem[] =
     cmsMenus && (initialMenus !== undefined || cmsMenus.length > 0)
       ? cmsMenus.map((m: any) => ({
           id: m.id,
@@ -664,11 +652,18 @@ export function Navbar({
               : undefined,
         }))
       : getNavItems(language);
-  // Artikel ada sebagai submenu Platform (desktop). Menu HP tidak menampilkan submenu,
-  // jadi di HP Artikel ditambahkan sebagai item tersendiri bila belum ada di menu utama.
-  const mobileNavItems: NavItem[] = navItems.some((item) => item.href === "/artikel")
-    ? navItems
-    : [...navItems, { id: "mobile-artikel", label: language === "ID" ? "Artikel" : "Articles", href: "/artikel" }];
+  // Artikel adalah menu utama tersendiri (paling kanan, setelah Integrasi). Bila data CMS lama
+  // masih menyimpannya sebagai submenu, submenu itu dilewati agar tidak tampil dobel.
+  const navItems: NavItem[] = (() => {
+    const items = baseNavItems.map((item) => {
+      if (!item.children) return item;
+      const children = item.children.filter((c) => c.href !== "/artikel");
+      return { ...item, children: children.length > 0 ? children : undefined };
+    });
+    return items.some((item) => item.href === "/artikel")
+      ? items
+      : [...items, { id: "static-artikel", label: language === "ID" ? "Artikel" : "Articles", href: "/artikel" }];
+  })();
 
   const updateProgress = (y: number) => {
     if (!progressBarRef.current) return;
@@ -804,7 +799,7 @@ export function Navbar({
         </div>
 
         {/* Center: Desktop Navigation Links */}
-        <nav className="hidden items-center justify-center gap-4 xl:gap-10 lg:flex shrink-0">
+        <nav className="hidden items-center justify-center gap-3 xl:gap-10 lg:flex shrink-0 lg:mx-4">
           {navItems.map((item) => (
             <div
               key={item.id ?? item.label}
@@ -817,7 +812,7 @@ export function Navbar({
                 prefetch={true}
                 onClick={() => handleNavClick(item.href)}
                 className={cn(
-                  "group/nav inline-flex items-center gap-1.5 py-2 px-1 text-[15px] xl:text-[15.5px] font-medium tracking-normal transition-colors duration-150",
+                  "group/nav inline-flex items-center gap-1 xl:gap-1.5 py-2 px-1 text-[14px] xl:text-[15.5px] font-medium tracking-normal transition-colors duration-150",
                   pathname.startsWith(item.href)
                     ? "text-diagnova-blue font-semibold"
                     : "text-slate-700 hover:text-diagnova-blue"
@@ -877,7 +872,7 @@ export function Navbar({
           <Link
             href="/request-demo"
             prefetch={true}
-            className="inline-flex items-center justify-center gap-2 rounded-full bg-[#2764B8] hover:bg-[#1E5299] px-6 py-2.5 xl:px-7 xl:py-3 text-[15px] xl:text-base font-semibold text-white shadow-sm transition-all duration-200 active:scale-[0.98]"
+            className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#2764B8] hover:bg-[#1E5299] px-5 py-2.5 xl:px-7 xl:py-3 text-[15px] xl:text-base font-semibold text-white shadow-sm transition-all duration-200 active:scale-[0.98]"
           >
             <span>{language === "ID" ? "Minta Demo" : "Request Demo"}</span>
           </Link>
@@ -911,7 +906,7 @@ export function Navbar({
       {mobileMenuOpen && (
         <div className="lg:hidden border-t border-slate-200/80 bg-white px-5 py-4 shadow-xl">
           <nav className="space-y-1.5" aria-label="Mobile Navigation">
-            {mobileNavItems.map((item) => {
+            {navItems.map((item) => {
               const isActive =
                 pathname === item.href || pathname.startsWith(item.href + "/");
               return (
