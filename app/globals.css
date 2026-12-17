@@ -451,3 +451,23 @@ html.lenis body {
   transform: translateX(-100%);
   animation: appleShimmer 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
+
+/* ------------------------------------------------------------------
+ * Pop-up / overlay selalu bisa di-scroll.
+ * Semua pop-up memakai overlay `fixed inset-0`. Bila isinya lebih tinggi dari layar
+ * (layar kecil, zoom, form panjang), overlay itu sendiri bisa di-scroll; `safe center`
+ * menjaga bagian atas pop-up tidak terpotong. `overscroll-behavior: contain` mencegah
+ * scroll "bocor" ke halaman di belakang saat isi pop-up sudah mentok atas/bawah.
+ * (Roda mouse di dalam pop-up diteruskan ke browser oleh SmoothScrollProvider.)
+ * ------------------------------------------------------------------ */
+.fixed.inset-0 {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.fixed.inset-0.items-center {
+  align-items: safe center;
+}
+.fixed.inset-0 .overflow-y-auto,
+.fixed.inset-0 .overflow-auto {
+  overscroll-behavior: contain;
+}

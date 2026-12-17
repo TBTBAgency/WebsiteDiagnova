@@ -4,6 +4,19 @@ import React, { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import Lenis from "lenis";
 
+const SCROLLABLE_OVERFLOW = /(auto|scroll|overlay)/;
+
+/** true bila elemen ini harus di-scroll secara native, bukan oleh Lenis. */
+function shouldUseNativeScroll(node: HTMLElement): boolean {
+  if (node === document.body || node === document.documentElement) return false;
+  const style = window.getComputedStyle(node);
+  // Pop-up, drawer & overlay: seluruh isinya memakai scroll browser.
+  if (style.position === "fixed") return true;
+  const scrollableY = SCROLLABLE_OVERFLOW.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1;
+  const scrollableX = SCROLLABLE_OVERFLOW.test(style.overflowX) && node.scrollWidth > node.clientWidth + 1;
+  return scrollableY || scrollableX;
+}
+
 export function SmoothScrollProvider({
   children,
   duration = 1.2,
@@ -34,6 +47,11 @@ export function SmoothScrollProvider({
       touchMultiplier: 1.2,
       infinite: false,
       autoResize: true,
+      // Lenis hanya menghaluskan scroll halaman utama. Bila kursor/jari berada di dalam elemen
+      // yang bisa di-scroll sendiri (isi pop-up, textarea, dropdown, tabel) atau di dalam
+      // pop-up/overlay (position: fixed), scroll diserahkan ke browser agar roda mouse,
+      // touchpad dan sentuhan bekerja di elemen tersebut — tidak hanya lewat scrollbar.
+      prevent: shouldUseNativeScroll,
     });
     lenisRef.current = lenis;
 
