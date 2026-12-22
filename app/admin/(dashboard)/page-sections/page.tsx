@@ -23,6 +23,8 @@ import {
 import { ImageUploader } from "@/components/admin/ImageUploader";
 import type { CustomSectionContent, ResolvedSection } from "@/lib/cms-layout";
 import { useAdminLang } from "@/components/admin/AdminLanguage";
+import { CustomPageSettings, NewCustomPageForm, type CustomPageHero } from "@/components/admin/CustomPageForms";
+import { isCustomPageKey } from "@/lib/cms-layout";
 
 /**
  * Halaman & Section: STRUKTUR halaman publik — urutan section, tampil/sembunyi, dan section kustom.
@@ -36,6 +38,13 @@ interface PageData {
   layoutSaved: boolean;
   layoutUpdatedAt: string | null;
   sections: ResolvedSection[];
+  /** Halaman kustom buatan admin (lihat lib/models/custom-page.model.ts). */
+  custom?: boolean;
+  slug?: string;
+  nameId?: string;
+  nameEn?: string;
+  isActive?: boolean;
+  hero?: CustomPageHero;
 }
 
 const inputCls =
@@ -54,6 +63,10 @@ function newCustomKey() {
 /** Tautan ke editor isi section bawaan di Pusat Konten (atau Konten Global untuk FAQ). */
 function contentEditorHref(pageKey: string, sectionKey: string): string {
   if (pageKey === "home" && sectionKey === "faq") return "/admin/site-content";
+  if (isCustomPageKey(pageKey)) {
+    // Halaman kustom: hero diedit di Pengaturan Halaman; CTA mengikuti CTA homepage.
+    return sectionKey === "hero" ? "#pengaturan-halaman" : "/admin/cms?tab=homepage&section=cta";
+  }
   const tab = pageKey === "home" ? "homepage" : pageKey;
   return `/admin/cms?tab=${tab}&section=${encodeURIComponent(sectionKey)}`;
 }
@@ -107,6 +120,7 @@ export default function PageSectionsAdminPage() {
   const [dirty, setDirty] = useState(false);
   const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
+  const [showNewPage, setShowNewPage] = useState(false);
 
   const page = useMemo(() => pages.find((p) => p.key === activePage), [pages, activePage]);
 
@@ -114,7 +128,7 @@ export default function PageSectionsAdminPage() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch("/api/admin/cms/layout", { cache: "no-store" });
+      const res = await fetch("/api/admin/cms/layout?custom=1", { cache: "no-store" });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.message || tRef.current("Gagal memuat data.", "Failed to load data."));
       setPages(json.data);
@@ -140,6 +154,12 @@ export default function PageSectionsAdminPage() {
   useEffect(() => {
     setExpanded(null);
   }, [activePage]);
+
+  const confirmDiscard = () =>
+    !dirty ||
+    window.confirm(
+      t("Ada perubahan yang belum disimpan. Pindah halaman dan buang perubahan?", "You have unsaved changes. Switch page and discard them?")
+    );
 
   const flash = (msg: string) => {
     setSuccess(msg);
@@ -270,16 +290,8 @@ export default function PageSectionsAdminPage() {
             data-testid={`page-tab-${p.key}`}
             aria-selected={p.key === activePage}
             onClick={() => {
-              if (
-                dirty &&
-                !window.confirm(
-                  t(
-                    "Ada perubahan yang belum disimpan. Pindah halaman dan buang perubahan?",
-                    "You have unsaved changes. Switch page and discard them?"
-                  )
-                )
-              )
-                return;
+              if (!confirmDiscard()) return;
+              setShowNewPage(false);
               setActivePage(p.key);
             }}
             className={
@@ -287,10 +299,66 @@ export default function PageSectionsAdminPage() {
               (p.key === activePage ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50")
             }
           >
-            {p.label}
+            {p.custom && (
+              <span
+                aria-hidden
+                title={p.isActive ? t("Aktif", "Active") : t("Nonaktif", "Inactive")}
+                className={"inline-block mr-1.5 h-1.5 w-1.5 rounded-full align-middle " + (p.isActive ? "bg-emerald-400" : "bg-slate-300")}
+              />
+            )}
+            {p.custom ? t(p.nameId || p.label, p.nameEn || p.nameId || p.label) : p.label}
           </button>
         ))}
+        <button
+          type="button"
+          data-testid="add-page"
+          onClick={() => {
+            if (!confirmDiscard()) return;
+            setShowNewPage(true);
+          }}
+          className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-dashed border-blue-300 text-blue-700 bg-white hover:bg-blue-50 inline-flex items-center gap-1.5"
+        >
+          <Plus className="h-3.5 w-3.5" /> {t("Tambah Halaman", "Add Page")}
+        </button>
       </div>
+
+      {showNewPage && (
+        <NewCustomPageForm
+          onCancel={() => setShowNewPage(false)}
+          onCreated={async (key) => {
+            setShowNewPage(false);
+            await load();
+            setActivePage(key);
+            flash(t("Halaman baru dibuat (masih nonaktif). Isi hero dan section-nya, lalu aktifkan.", "New page created (inactive). Fill in the hero and sections, then activate it."));
+          }}
+        />
+      )}
+
+      {page?.custom && page.hero && (
+        <CustomPageSettings
+          page={{
+            key: page.key,
+            slug: page.slug || "",
+            nameId: page.nameId || "",
+            nameEn: page.nameEn || "",
+            path: page.path,
+            isActive: !!page.isActive,
+            layoutUpdatedAt: page.layoutUpdatedAt,
+            hero: page.hero,
+          }}
+          layoutDirty={dirty}
+          onSaved={async (key, message) => {
+            await load();
+            setActivePage(key);
+            flash(message);
+          }}
+          onDeleted={async (message) => {
+            setActivePage("home");
+            await load();
+            flash(message);
+          }}
+        />
+      )}
 
       {loading && !page && <p className="text-xs text-slate-500">{t("Memuat…", "Loading…")}</p>}
 
@@ -299,7 +367,9 @@ export default function PageSectionsAdminPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-bold text-slate-900">
-                {t(`Section Halaman ${page.label}`, `${page.label} Page Sections`)}
+                {page.custom
+                  ? t(`Section Halaman ${page.nameId || page.label}`, `${page.nameEn || page.nameId || page.label} Page Sections`)
+                  : t(`Section Halaman ${page.label}`, `${page.label} Page Sections`)}
               </h2>
               <p className="text-[11px] text-slate-500 flex flex-wrap items-center gap-2">
                 <span>
@@ -307,9 +377,11 @@ export default function PageSectionsAdminPage() {
                     ? t("Tata letak tersimpan di CMS.", "Layout saved in the CMS.")
                     : t("Memakai tata letak bawaan (belum pernah disimpan).", "Using the default layout (never saved).")}
                 </span>
-                <a href={page.path} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-blue-600 font-semibold hover:underline">
-                  {t("Lihat halaman", "View page")} <ExternalLink className="h-3 w-3" />
-                </a>
+                {(!page.custom || page.isActive) && (
+                  <a href={page.path} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-blue-600 font-semibold hover:underline">
+                    {t("Lihat halaman", "View page")} <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
               </p>
             </div>
             <div className="flex gap-2">

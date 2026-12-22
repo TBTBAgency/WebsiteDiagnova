@@ -1,5 +1,6 @@
 import { MetadataRoute } from "next";
 import { getPublishedArticles } from "@/lib/models/article.model";
+import { listActiveCustomPages } from "@/lib/models/custom-page.model";
 
 // Daftar artikel berasal dari database: disegarkan saat admin menyimpan artikel, atau tiap jam.
 export const revalidate = 3600;
@@ -31,5 +32,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }));
 
-  return [...pages, ...articlePages];
+  // Halaman kustom buatan admin yang aktif.
+  const customPages = await listActiveCustomPages().catch(() => []);
+  const customPageEntries: MetadataRoute.Sitemap = customPages.map((p) => ({
+    url: `${baseUrl}/${p.slug}`,
+    lastModified: p.updatedAt,
+    changeFrequency: "monthly" as const,
+    priority: 0.7,
+  }));
+
+  return [...pages, ...customPageEntries, ...articlePages];
 }

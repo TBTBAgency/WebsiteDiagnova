@@ -431,6 +431,11 @@ export function getPageDefinition(page: string): CmsPageDefinition | undefined {
 export function resolvePageLayout(page: CmsPageKey, stored: unknown): ResolvedSection[] {
   const def = getPageDefinition(page);
   if (!def) return [];
+  return resolveLayoutForDefinition(def, stored);
+}
+
+/** Sama seperti resolvePageLayout, untuk definisi halaman apa pun (termasuk halaman kustom). */
+export function resolveLayoutForDefinition(def: { sections: SectionDefinition[] }, stored: unknown): ResolvedSection[] {
   const raw = Array.isArray((stored as { sections?: unknown })?.sections)
     ? ((stored as { sections: unknown[] }).sections as Partial<StoredSection>[])
     : [];
@@ -493,6 +498,41 @@ export function resolvePageLayout(page: CmsPageKey, stored: unknown): ResolvedSe
   const rest = result.filter((r) => !r.locked);
   return [...locked, ...rest].map((r, i) => ({ ...r, sortOrder: (i + 1) * 10 }));
 }
+
+// ==========================================
+// HALAMAN KUSTOM (dibuat admin dari menu Halaman & Section)
+// ==========================================
+//
+// Disimpan TANPA tabel baru: satu baris cms_sections per halaman,
+//   sectionKey = "cpage_<slug>"   isPublished = aktif/nonaktif
+//   badge/title/subtitle (Id/En) = teks hero halaman
+//   extraContent = { nameId, nameEn, sections: StoredSection[] }
+// Halaman publik dirender di /<slug> (app/(marketing)/[slug]).
+
+export const CUSTOM_PAGE_PREFIX = "cpage_";
+/** Huruf kecil, angka, dan tanda hubung; 2–40 karakter; tidak diawali/diakhiri tanda hubung. */
+export const CUSTOM_PAGE_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/;
+export const isCustomPageKey = (key: string) => key.startsWith(CUSTOM_PAGE_PREFIX);
+export const customPageKey = (slug: string) => `${CUSTOM_PAGE_PREFIX}${slug}`;
+export const slugFromCustomPageKey = (key: string) => key.slice(CUSTOM_PAGE_PREFIX.length);
+
+/** Ubah nama halaman menjadi slug URL, mis. "Tentang Kami" → "tentang-kami". */
+export function slugify(input: string): string {
+  return input
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40)
+    .replace(/-+$/g, "");
+}
+
+/** Section bawaan halaman kustom: hero (selalu pertama) dan CTA penutup bersama. */
+export const CUSTOM_PAGE_SECTIONS: SectionDefinition[] = [
+  { key: "hero", label: "Hero Halaman", locked: true, note: "Teks hero diedit di Pengaturan Halaman." },
+  { key: "cta", label: "CTA Penutup", note: "Konten mengikuti section CTA di tab Homepage." },
+];
 
 /** Layout default (tanpa data tersimpan) — dipakai bila database tidak tersedia. */
 export function defaultPageLayout(page: CmsPageKey): ResolvedSection[] {

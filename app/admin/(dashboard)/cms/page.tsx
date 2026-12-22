@@ -90,6 +90,7 @@ export default function AdminCmsUnifiedHubPage() {
   const { t } = useAdminLang();
   const [mainTab, setMainTab] = useState<CmsMainTab>("homepage");
   const [homepageTab, setHomepageTab] = useState<HomepageSubTab>("hero");
+  const [customPagePaths, setCustomPagePaths] = useState<string[]>([]);
   /** Section yang sedang diedit per halaman dalam. */
   const [innerSections, setInnerSections] = useState<Record<string, string>>({});
   /** Kartu yang dituju submenu header (mis. Solusi › Patologi Anatomi) per halaman dalam. */
@@ -198,6 +199,16 @@ export default function AdminCmsUnifiedHubPage() {
     setMainTab(tab);
     setInnerSections((m) => ({ ...m, [tab]: item ? sectionKey : "hero" }));
   };
+
+  // Halaman kustom buatan admin (Halaman & Section) ikut disarankan sebagai URL menu navigasi.
+  useEffect(() => {
+    fetch("/api/admin/cms/pages", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => {
+        if (j?.success && Array.isArray(j.data)) setCustomPagePaths(j.data.map((p: { path: string }) => p.path));
+      })
+      .catch(() => {});
+  }, []);
 
   // Dukung deep-link ?tab=<tab>&section=<section> (mis. dari Halaman & Section).
   useEffect(() => {
@@ -464,6 +475,7 @@ export default function AdminCmsUnifiedHubPage() {
   /** Saran URL tujuan: halaman publik, section yang punya anchor, dan URL menu yang sudah ada. */
   const navUrlSuggestions: string[] = Array.from(
     new Set([
+      ...customPagePaths,
       ...CMS_PAGES.flatMap((p) => [p.path, ...p.sections.filter((s) => s.anchor).map((s) => `${p.path === "/" ? "" : p.path}#${s.anchor}`)]),
       ...navMenus.flatMap((m: any) => [m.url, ...(m.submenus || []).map((s: any) => s.url)]),
     ].filter((u): u is string => typeof u === "string" && u.trim() !== ""))

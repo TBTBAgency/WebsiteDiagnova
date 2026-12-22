@@ -34,6 +34,7 @@ const ENTITY_LABELS: Record<string, [string, string]> = {
   cms_hero_slides: ["Slide Hero", "Hero Slide"],
   cms_comparison_items: ["Tabel Perbandingan", "Comparison Table"],
   CmsNavigation: ["Menu Navigasi", "Navigation Menu"],
+  CustomPage: ["Halaman Kustom", "Custom Page"],
 };
 const PAGE_SIZE = 25;
 
