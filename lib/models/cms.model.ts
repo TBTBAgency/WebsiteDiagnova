@@ -138,7 +138,17 @@ export async function getCmsHomepageContent(options: { publicOnly?: boolean } = 
       items: bySortOrder(compExtra.items),
     },
     workflow: {
-      section: workSec ?? null,
+      // publicOnly: langkah alur kerja yang dinonaktifkan admin tidak ikut dikirim ke browser.
+      section:
+        workSec && options.publicOnly && Array.isArray((workSec.extraContent as any)?.steps)
+          ? {
+              ...workSec,
+              extraContent: {
+                ...(workSec.extraContent as any),
+                steps: (workSec.extraContent as any).steps.filter((s: any) => s && s.isActive !== false),
+              },
+            }
+          : workSec ?? null,
     },
     infrastructure: {
       section: infraSec ?? null,

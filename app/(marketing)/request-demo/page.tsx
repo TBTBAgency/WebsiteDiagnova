@@ -21,8 +21,10 @@ import {
   Users,
   User,
   Briefcase,
+  PencilLine,
 } from "lucide-react";
-import { demoRequestSchema } from "@/lib/validations";
+import { demoRequestSchema, DemoRequestSchemaType } from "@/lib/validations";
+import { checkPhone, PHONE_DUPLICATE_EN, PHONE_DUPLICATE_ID, PHONE_ERROR_EN } from "@/lib/phone";
 import { InstitutionType } from "@/types";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { cn } from "@/lib/utils";
@@ -138,6 +140,36 @@ function RequestDemoForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const [submitMessage, setSubmitMessage] = useState("");
+  // Revisi klien: sebelum dikirim, pemohon diminta mengecek ulang nomor HP (dan email).
+  const [pendingData, setPendingData] = useState<DemoRequestSchemaType | null>(null);
+  const phoneInputRef = useRef<HTMLInputElement>(null);
+  const confirmButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!pendingData) return;
+    confirmButtonRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isSubmitting) setPendingData(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pendingData, isSubmitting]);
+
+  const editPhone = () => {
+    setPendingData(null);
+    setTimeout(() => {
+      phoneInputRef.current?.focus();
+      phoneInputRef.current?.select();
+    }, 0);
+  };
+
+  const phoneError = (() => {
+    if (!errors.phone) return "";
+    if (language === "ID") return errors.phone;
+    if (errors.phone === PHONE_DUPLICATE_ID) return PHONE_DUPLICATE_EN;
+    const res = checkPhone(formData.phone);
+    return res.ok ? errors.phone : PHONE_ERROR_EN[res.reason];
+  })();
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
@@ -170,6 +202,13 @@ function RequestDemoForm() {
       return;
     }
 
+    // Tampilkan popup konfirmasi nomor; pengiriman terjadi setelah pemohon menekan "Ya, kirim".
+    setPendingData(result.data);
+  };
+
+  const sendRequest = async () => {
+    if (!pendingData) return;
+    const data0 = pendingData;
     setIsSubmitting(true);
 
     try {
@@ -180,13 +219,14 @@ function RequestDemoForm() {
         // berjalan di UTC sehingga akan membacanya 7 jam lebih lambat dari WIB. Kirim sebagai
         // ISO lengkap berdasarkan zona waktu perangkat pemohon.
         body: JSON.stringify({
-          ...result.data,
-          demoDate: result.data.demoDate ? new Date(result.data.demoDate).toISOString() : "",
+          ...data0,
+          demoDate: data0.demoDate ? new Date(data0.demoDate).toISOString() : "",
         }),
       });
 
       const data = await response.json();
 
+      setPendingData(null);
       if (response.ok && data.success) {
         setSubmitSuccess(true);
         setSubmitMessage(data.message);
@@ -206,6 +246,7 @@ function RequestDemoForm() {
         }
       }
     } catch {
+      setPendingData(null);
       setSubmitMessage(
         language === "ID"
           ? "Terjadi kendala jaringan. Mohon periksa koneksi internet Anda."
@@ -411,7 +452,10 @@ function RequestDemoForm() {
               <Phone className="h-4 w-4" />
             </div>
             <input
+              ref={phoneInputRef}
               type="tel"
+              inputMode="tel"
+              autoComplete="tel"
               name="phone"
               value={formData.phone}
               onChange={handleChange}
@@ -429,7 +473,7 @@ function RequestDemoForm() {
               </div>
             )}
           </div>
-          {errors.phone && <p className="text-[11px] text-rose-600">{errors.phone}</p>}
+          {phoneError && <p className="text-[11px] text-rose-600">{phoneError}</p>}
         </div>
 
         {/* Institution Name */}
@@ -600,6 +644,79 @@ function RequestDemoForm() {
           </a>
         </div>
       </div>
+
+      {pendingData && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !isSubmitting) setPendingData(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="confirm-phone-title"
+            className="w-full max-w-sm max-h-[90vh] overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 animate-in fade-in zoom-in-95 duration-150"
+          >
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#2568BA] border border-blue-100">
+                <Phone className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 id="confirm-phone-title" className="font-display text-base font-bold text-slate-900">
+                  {language === "ID" ? "Nomor WhatsApp sudah benar?" : "Is your WhatsApp number correct?"}
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                  {language === "ID"
+                    ? "Tim kami akan menghubungi Anda melalui nomor dan email ini untuk menjadwalkan demo."
+                    : "Our team will use this number and email to schedule your demo."}
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  {language === "ID" ? "No. WhatsApp / Telepon" : "WhatsApp / Phone"}
+                </p>
+                <p className="text-lg font-bold tracking-wide text-slate-900 font-mono">{pendingData.phone}</p>
+              </div>
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Email</p>
+                <p className="text-sm font-semibold text-slate-800 break-all">{pendingData.email}</p>
+              </div>
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row gap-2">
+              <button
+                type="button"
+                onClick={editPhone}
+                disabled={isSubmitting}
+                className="flex-1 h-10 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                <PencilLine className="h-3.5 w-3.5" />
+                {language === "ID" ? "Ubah Nomor" : "Edit Number"}
+              </button>
+              <button
+                ref={confirmButtonRef}
+                type="button"
+                onClick={sendRequest}
+                disabled={isSubmitting}
+                className="flex-1 h-10 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#2568BA] hover:bg-[#1D5496] text-xs font-semibold text-white disabled:opacity-60"
+              >
+                {isSubmitting ? (
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                ) : (
+                  <Check className="h-3.5 w-3.5" />
+                )}
+                {isSubmitting
+                  ? language === "ID" ? "Mengirim..." : "Sending..."
+                  : language === "ID" ? "Benar, Kirim" : "Correct, Send"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </form>
   );
 }

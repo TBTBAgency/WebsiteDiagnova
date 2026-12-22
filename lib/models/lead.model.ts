@@ -13,6 +13,7 @@ import {
 } from "@prisma/client";
 import { createDemoMagicLink } from "@/lib/magic-link";
 import { AppUrlConfigError, getAppBaseUrl } from "@/lib/app-url";
+import { checkPhone } from "@/lib/phone";
 
 export const institutionTypeToPrisma: Record<InstitutionType, PrismaInstitutionType> = {
   hospital: PrismaInstitutionType.HOSPITAL,
@@ -38,12 +39,14 @@ export const prismaToInstitutionType: Record<PrismaInstitutionType, InstitutionT
  * 2 = Dihubungi
  * 3 = Jadwal Demo
  * 4 = Selesai
+ * 5 = Dibatalkan (admin membatalkan demo; akses & Magic Link dicabut)
  */
 export const STATUS_LABELS: Record<number, string> = {
   1: "Baru",
   2: "Dihubungi",
   3: "Jadwal Demo",
   4: "Selesai",
+  5: "Dibatalkan",
 };
 
 /**
@@ -60,6 +63,7 @@ export const LEAD_STATUS = {
   CONTACTED: 2,
   SCHEDULED: 3,
   COMPLETED: 4,
+  CANCELLED: 5,
 } as const;
 
 /** Pilihan durasi akses demo saat approval (hari). 30 hari = 1 bulan. */
@@ -138,6 +142,9 @@ function formatLeadRecord(record: any): DemoRequestRecord {
     approvedAt: record.approvedAt ? record.approvedAt.toISOString() : null,
     approvedBy: record.approvedBy ?? null,
     rejectionReason: record.rejectionReason ?? null,
+    cancelledAt: record.cancelledAt ? record.cancelledAt.toISOString() : null,
+    cancelledBy: record.cancelledBy ?? null,
+    cancellationReason: record.cancellationReason ?? null,
     requestedDemoDate: record.requestedDemoDate
       ? record.requestedDemoDate.toISOString()
       : record.demoDate
@@ -175,6 +182,29 @@ function generateVoucherCode(): string {
     code += chars.charAt(Math.floor(Math.random() * chars.length));
   }
   return code;
+}
+
+/**
+ * Mencari permohonan demo lain dengan nomor WhatsApp yang sama (format penulisan diabaikan:
+ * "0812-3456-7890", "+62 812 3456 7890", dst. dianggap sama). Permohonan yang sudah
+ * Dibatalkan tidak dihitung, sehingga nomor tersebut boleh mendaftar lagi.
+ */
+export async function findActiveLeadByPhone(phone: string): Promise<{ id: string } | null> {
+  const target = checkPhone(phone);
+  if (!target.ok) return null;
+  const tail = target.normalized.replace(/\D/g, "").slice(-8);
+  // Data lama bisa tersimpan dengan format bebas; saring kasar memakai 8 digit terakhir,
+  // lalu bandingkan hasil normalisasi di aplikasi agar akurat.
+  const candidates = await db.$queryRaw<{ id: string; phone: string }[]>`
+    SELECT id, phone FROM leads
+    WHERE right(regexp_replace(phone, '[^0-9]', '', 'g'), 8) = ${tail}
+      AND status <> ${LEAD_STATUS.CANCELLED}
+    LIMIT 50`;
+  const match = candidates.find((c) => {
+    const res = checkPhone(c.phone);
+    return res.ok ? res.normalized === target.normalized : c.phone.replace(/\D/g, "") === target.normalized.replace(/\D/g, "");
+  });
+  return match ? { id: match.id } : null;
 }
 
 /**
@@ -352,6 +382,9 @@ export async function approveLead(
   if (!currentLead) {
     throw new LeadWorkflowError("Data permohonan demo tidak ditemukan.", 404);
   }
+  if (currentLead.status === LEAD_STATUS.CANCELLED) {
+    throw new LeadWorkflowError("Demo untuk permohonan ini sudah dibatalkan. Minta klien mengajukan permohonan baru.", 409);
+  }
 
   // Pastikan URL publik aplikasi valid SEBELUM ada perubahan data, agar production tidak
   // pernah menyetujui lead dengan Magic Link yang mengarah ke localhost.
@@ -511,6 +544,75 @@ export async function rejectLead(
 }
 
 /**
+ * Admin membatalkan demo (revisi klien). Berlaku untuk status Baru, Dihubungi, atau Jadwal Demo:
+ *  - status lead -> 5 (Dibatalkan), alasan & pelaku dicatat;
+ *  - semua Magic Link lead ini dicabut (termasuk yang sudah dipakai untuk login ulang);
+ *  - bila akses demo klien sedang berjalan, masa aksesnya diakhiri sekarang.
+ * Demo yang sudah Selesai tidak dapat dibatalkan.
+ */
+export async function cancelLead(
+  leadId: string,
+  options: { reason?: string | null; cancelledBy?: string }
+): Promise<{ lead: DemoRequestRecord; previousStatus: number; accessEnded: boolean }> {
+  const currentLead = await db.lead.findUnique({ where: { id: leadId }, include: { user: true } });
+  if (!currentLead) {
+    throw new LeadWorkflowError("Data permohonan demo tidak ditemukan.", 404);
+  }
+  if (currentLead.status === LEAD_STATUS.CANCELLED) {
+    throw new LeadWorkflowError("Demo untuk permohonan ini sudah dibatalkan sebelumnya.", 409);
+  }
+  if (currentLead.status === LEAD_STATUS.COMPLETED) {
+    throw new LeadWorkflowError("Demo yang sudah selesai tidak dapat dibatalkan.", 409);
+  }
+
+  const now = new Date();
+  const previousStatus = currentLead.status;
+  const user = currentLead.user;
+  const accessRunning = !!(user?.demoExpiresAt && user.demoExpiresAt > now);
+
+  // Klien yang punya permohonan lain yang masih aktif (disetujui & tidak dibatalkan) tidak ikut
+  // diputus aksesnya; yang dicabut hanya tautan milik lead ini.
+  const otherActive = user
+    ? await db.lead.count({
+        where: {
+          userId: user.id,
+          id: { not: leadId },
+          approvalStatus: PrismaLeadApprovalStatus.APPROVED,
+          status: { notIn: [LEAD_STATUS.CANCELLED] },
+        },
+      })
+    : 0;
+  const endAccess = accessRunning && otherActive === 0;
+
+  const updated = await db.$transaction(async (tx) => {
+    const res = await tx.lead.updateMany({
+      where: { id: leadId, status: previousStatus },
+      data: {
+        status: LEAD_STATUS.CANCELLED,
+        cancelledAt: now,
+        cancelledBy: options.cancelledBy || "Admin Diagnova",
+        cancellationReason: options.reason?.trim() || null,
+        voucherExpiry: currentLead.voucherExpiry && currentLead.voucherExpiry > now ? now : currentLead.voucherExpiry,
+      },
+    });
+    if (res.count !== 1) return false;
+    await tx.demoMagicLink.updateMany({
+      where: { leadId, expiresAt: { gt: now } },
+      data: { expiresAt: now },
+    });
+    if (endAccess && user) {
+      await tx.user.update({ where: { id: user.id }, data: { demoExpiresAt: now } });
+    }
+    return true;
+  });
+  if (!updated) {
+    throw new LeadWorkflowError("Status lead telah berubah oleh proses lain. Muat ulang data dan coba lagi.", 409);
+  }
+
+  return { lead: (await getLeadById(leadId))!, previousStatus, accessEnded: endAccess };
+}
+
+/**
  * Memperbarui jadwal demo dan/atau status lead secara terkontrol.
  * Hanya transisi pada MANUAL_STATUS_TRANSITIONS yang diizinkan; transisi lain
  * (mis. lompat ke Jadwal Demo, atau mundur dari Selesai) ditolak dengan 409.
@@ -591,6 +693,9 @@ export async function extendDemoAccess(
   const currentLead = await db.lead.findUnique({ where: { id: leadId }, include: { user: true } });
   if (!currentLead) {
     throw new LeadWorkflowError("Data permohonan demo tidak ditemukan.", 404);
+  }
+  if (currentLead.status === LEAD_STATUS.CANCELLED) {
+    throw new LeadWorkflowError("Demo untuk permohonan ini sudah dibatalkan, akses tidak dapat diperpanjang.", 409);
   }
   if (currentLead.approvalStatus !== PrismaLeadApprovalStatus.APPROVED) {
     throw new LeadWorkflowError("Akses demo hanya dapat diperpanjang untuk permohonan yang disetujui.", 409);
@@ -684,6 +789,7 @@ export async function getLeadMetrics(): Promise<{
   contacted: number;
   scheduled: number;
   completed: number;
+  cancelled: number;
 }> {
   const counts = await db.lead.groupBy({
     by: ["status"],
@@ -695,6 +801,7 @@ export async function getLeadMetrics(): Promise<{
   let contactedCount = 0;
   let scheduledCount = 0;
   let completedCount = 0;
+  let cancelledCount = 0;
 
   for (const item of counts) {
     const count = item._count.status;
@@ -703,6 +810,7 @@ export async function getLeadMetrics(): Promise<{
     else if (item.status === 2) contactedCount = count;
     else if (item.status === 3) scheduledCount = count;
     else if (item.status === 4) completedCount = count;
+    else if (item.status === 5) cancelledCount = count;
   }
 
   return {
@@ -711,5 +819,6 @@ export async function getLeadMetrics(): Promise<{
     contacted: contactedCount,
     scheduled: scheduledCount,
     completed: completedCount,
+    cancelled: cancelledCount,
   };
 }

@@ -115,7 +115,7 @@ export async function getAllUsers(roleFilter: string = "USER"): Promise<SafeUser
       },
     },
     orderBy: { createdAt: "desc" },
-    include: { role: true, leads: { select: { id: true, approvalStatus: true, createdAt: true } } },
+    include: { role: true, leads: { select: { id: true, approvalStatus: true, createdAt: true, status: true } } },
   });
 
   return users.map((u) => ({

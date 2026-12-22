@@ -39,11 +39,14 @@ export interface DemoRequestRecord extends DemoRequestInput {
   userId?: string | null;
   user?: UserRecord | null;
   createdAt: string;
-  status: number; // 1: Baru, 2: Dihubungi, 3: Jadwal Demo, 4: Selesai
+  status: number; // 1: Baru, 2: Dihubungi, 3: Jadwal Demo, 4: Selesai, 5: Dibatalkan
   approvalStatus: LeadApprovalStatus;
   approvedAt?: string | null;
   approvedBy?: string | null;
   rejectionReason?: string | null;
+  cancelledAt?: string | null;
+  cancelledBy?: string | null;
+  cancellationReason?: string | null;
   demoDurationDays?: number;
   voucherCode?: string | null;
   voucherExpiry?: string | null;
@@ -93,6 +96,9 @@ export interface AuditLogRecord {
   id: string;
   userId?: string | null;
   userName?: string | null;
+  userEmail?: string | null;
+  /** Peran pelaku: "ADMIN", "USER", atau null (sistem/tamu/terhapus). */
+  userRole?: string | null;
   action: string;
   entity: string;
   recordId?: string | null;

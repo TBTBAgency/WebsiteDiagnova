@@ -811,8 +811,8 @@ export default function AdminOverviewDashboard() {
           <a
             href="/api/admin/leads/export"
             download
-            aria-label={t("Unduh data permohonan (CSV)", "Download request data (CSV)")}
-            title={t("Unduh data permohonan (CSV)", "Download request data (CSV)")}
+            aria-label={t("Unduh data permohonan (Excel)", "Download request data (Excel)")}
+            title={t("Unduh data permohonan (Excel)", "Download request data (Excel)")}
             className={cn(toolbarBtn, "h-10 px-4")}
           >
             <Download className="h-4 w-4 text-[#1B6FF2]" aria-hidden="true" />
@@ -954,8 +954,8 @@ export default function AdminOverviewDashboard() {
                     <a
                       href="/api/admin/leads/export"
                       download
-                      aria-label={t("Unduh data permohonan (CSV)", "Download request data (CSV)")}
-                      title={t("Unduh data permohonan (CSV)", "Download request data (CSV)")}
+                      aria-label={t("Unduh data permohonan (Excel)", "Download request data (Excel)")}
+                      title={t("Unduh data permohonan (Excel)", "Download request data (Excel)")}
                       className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#0E234B] transition-all hover:-translate-y-0.5 hover:bg-[#EEF4FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                     >
                       <Download className="h-4 w-4" aria-hidden="true" />
@@ -965,7 +965,7 @@ export default function AdminOverviewDashboard() {
                 </div>
                 <div className="relative mt-6">
                   <span className="inline-flex rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-medium text-blue-100">
-                    {fmt(leadTotal)} {t("permohonan", leadTotal === 1 ? "request" : "requests")} · CSV
+                    {fmt(leadTotal)} {t("permohonan", leadTotal === 1 ? "request" : "requests")} · Excel
                   </span>
                   <h2 className="mt-2 font-display text-[21px] font-semibold leading-tight text-white">{t("Laporan Permohonan", "Requests Report")}</h2>
                 </div>

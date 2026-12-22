@@ -23,6 +23,8 @@ export interface ArticleRecord {
   authorName: string | null;
   isPublished: boolean;
   publishedAt: string | null;
+  /** Urutan tampil manual (1 = paling atas); null = otomatis, terbaru dulu. */
+  sortOrder: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -43,6 +45,7 @@ function toRecord(row: ArticleRow): ArticleRecord {
     authorName: row.authorName,
     isPublished: row.isPublished,
     publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
+    sortOrder: row.sortOrder ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -88,6 +91,14 @@ export const articleInputSchema = z.object({
   coverImage: imageUrl,
   authorName: z.string().trim().max(100, "Nama penulis maksimal 100 karakter").optional().nullable(),
   isPublished: z.boolean().default(false),
+  /** Kosong (null) = otomatis. Angka kecil tampil lebih dulu. */
+  sortOrder: z
+    .number({ invalid_type_error: "Urutan harus berupa angka" })
+    .int("Urutan harus bilangan bulat")
+    .min(1, "Urutan minimal 1")
+    .max(9999, "Urutan maksimal 9999")
+    .optional()
+    .nullable(),
 });
 
 export type ArticleInput = z.infer<typeof articleInputSchema>;
@@ -111,11 +122,21 @@ function emptyToNull(v: string | null | undefined): string | null {
 /* Publik                                                              */
 /* ------------------------------------------------------------------ */
 
-/** Artikel terbit, terbaru dulu. */
+/**
+ * Urutan tampil: artikel bernomor (sortOrder kecil dulu), lalu yang tanpa nomor, terbaru dulu.
+ * Dipakai halaman publik dan daftar admin supaya admin melihat urutan yang sama dengan pengunjung.
+ */
+const DISPLAY_ORDER: Prisma.ArticleOrderByWithRelationInput[] = [
+  { sortOrder: { sort: "asc", nulls: "last" } },
+  { publishedAt: { sort: "desc", nulls: "last" } },
+  { createdAt: "desc" },
+];
+
+/** Artikel terbit sesuai urutan tampil. */
 export async function getPublishedArticles(): Promise<ArticleSummary[]> {
   const rows = await db.article.findMany({
     where: { isPublished: true },
-    orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+    orderBy: DISPLAY_ORDER,
   });
   return rows.map(toSummary);
 }
@@ -132,7 +153,7 @@ export async function getPublishedArticleBySlug(slug: string): Promise<ArticleRe
 /* ------------------------------------------------------------------ */
 
 export async function listArticlesForAdmin(): Promise<ArticleRecord[]> {
-  const rows = await db.article.findMany({ orderBy: [{ updatedAt: "desc" }] });
+  const rows = await db.article.findMany({ orderBy: DISPLAY_ORDER });
   return rows.map(toRecord);
 }
 
@@ -153,6 +174,7 @@ export async function createArticle(input: ArticleInput, updatedBy?: string): Pr
       authorName: emptyToNull(input.authorName),
       isPublished: input.isPublished,
       publishedAt: input.isPublished ? new Date() : null,
+      sortOrder: input.sortOrder ?? null,
       updatedBy: updatedBy ?? null,
     },
   });
@@ -182,6 +204,7 @@ export async function updateArticle(
       authorName: emptyToNull(input.authorName),
       isPublished: input.isPublished,
       publishedAt,
+      sortOrder: input.sortOrder ?? null,
       updatedBy: updatedBy ?? null,
     },
   });

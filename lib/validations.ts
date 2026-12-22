@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { checkPhone, PHONE_ERROR_ID } from "@/lib/phone";
 
 export const institutionTypeEnum = z.enum(
   [
@@ -49,14 +50,20 @@ export const demoRequestSchema = z.object({
   email: z
     .string()
     .email("Format alamat email tidak valid (contoh: dokter@rumahsakit.id)"),
+  // Dicek format Indonesia (08/62/+62) lalu dinormalisasi, mis. "+62 812-3456-7890".
   phone: z
-    .string()
-    .min(8, "Nomor telepon/WhatsApp minimal 8 digit")
-    .max(20, "Nomor telepon terlalu panjang")
-    .regex(
-      /^[0-9+\-\s()]+$/,
-      "Format nomor telepon hanya boleh berisi angka dan tanda (+, -, space)"
-    ),
+    .string({ required_error: "Nomor telepon/WhatsApp harus diisi" })
+    .trim()
+    .min(1, "Nomor telepon/WhatsApp harus diisi")
+    .max(30, "Nomor telepon terlalu panjang")
+    .transform((value, ctx) => {
+      const res = checkPhone(value);
+      if (!res.ok) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: PHONE_ERROR_ID[res.reason] });
+        return z.NEVER;
+      }
+      return res.normalized;
+    }),
   institutionType: institutionTypeEnum,
   requestedDemoDate: optionalFutureDateString,
   demoDate: optionalFutureDateString,
@@ -82,6 +89,16 @@ export const rejectLeadSchema = z.object({
 });
 
 export type RejectLeadSchemaType = z.infer<typeof rejectLeadSchema>;
+
+/** Pembatalan demo oleh admin; alasan opsional. */
+export const cancelLeadSchema = z.object({
+  cancellationReason: z
+    .string()
+    .trim()
+    .max(500, "Alasan maksimal 500 karakter")
+    .optional()
+    .or(z.literal("")),
+});
 
 export const loginSchema = z.object({
   email: z.string().email("Format alamat email tidak valid"),
