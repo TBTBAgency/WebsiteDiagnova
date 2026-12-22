@@ -101,6 +101,14 @@ const iconOf = (name: string, fallback: LucideIcon): LucideIcon => ICONS[name] ?
 /** Ikon tier yang tampil terisi (fill) — desain bawaan untuk ikon berbentuk solid. */
 const FILLED_TIER_ICONS = new Set(["Zap", "Flame"]);
 
+/** Grid kartu tier (md ke atas) sesuai jumlah tier aktif; 3 tier = desain asli. */
+const TIER_GRID: Record<number, string> = {
+  1: "md:grid-cols-1 md:max-w-[440px]",
+  2: "md:grid-cols-2 md:max-w-[880px]",
+  3: "md:grid-cols-3 md:max-w-[1240px]",
+  4: "md:grid-cols-2 lg:grid-cols-4 md:max-w-[1400px]",
+};
+
 /** Kelas grid Gantt (literal agar terdeteksi Tailwind). */
 const GANTT_COL_START: Record<number, string> = {
   1: "md:col-start-1",
@@ -708,8 +716,8 @@ export default function SolutionsPageClient({ cmsHero, layout, cta, content }: I
             </div>
           </div>
 
-          {/* 3 Floating White Cards — Horizontal snap-scroll on mobile, 3-col grid on md+ */}
-          <div className="relative z-20 -mt-16 sm:-mt-24 lg:-mt-28 flex overflow-x-auto snap-x snap-mandatory gap-3.5 -mx-5 px-5 pb-3 scrollbar-hide md:grid md:grid-cols-3 lg:gap-4.5 md:max-w-[1240px] md:mx-auto md:px-6 md:pb-0 md:overflow-visible items-stretch">
+          {/* 1–4 Floating White Cards — Horizontal snap-scroll on mobile, grid on md+ (kolom sesuai jumlah tier) */}
+          <div className={cn("relative z-20 -mt-16 sm:-mt-24 lg:-mt-28 flex overflow-x-auto snap-x snap-mandatory gap-3.5 -mx-5 px-5 pb-3 scrollbar-hide md:grid lg:gap-4.5 md:mx-auto md:px-6 md:pb-0 md:overflow-visible items-stretch", TIER_GRID[tiers.length] ?? TIER_GRID[3])}>
             {tiers.map((tier) => {
               const iconName = c.v(tier, "icon");
               const TierIcon = iconOf(iconName, Zap);
@@ -748,8 +756,8 @@ export default function SolutionsPageClient({ cmsHero, layout, cta, content }: I
                       <hr className="border-0 border-t border-[#ECECEA] my-4" />
 
                       {/* Price */}
-                      <div className="flex items-baseline gap-1">
-                        <strong className="text-4xl sm:text-[40px] font-bold text-slate-900 tracking-tight leading-none">
+                      <div className="flex flex-wrap items-baseline gap-x-1 gap-y-1">
+                        <strong className="shrink-0 whitespace-nowrap text-4xl sm:text-[40px] font-bold text-slate-900 tracking-tight leading-none">
                           {label}
                         </strong>
                         <span className="text-[12px] text-slate-500 font-normal">

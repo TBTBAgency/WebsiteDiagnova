@@ -283,8 +283,10 @@ function SpecialtyStage({ c }: { c: ContentReader }) {
   const registry = c.list("catalog", "registry");
   return (
     <div className="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-2 py-2 my-auto">
-      {/* Left 2 Floating Module Cards */}
-      <div className="w-full sm:w-[42%] space-y-3">
+      {/* Kiri: kartu modul (1–4) + garis penghubung yang mengikuti jumlah kartu */}
+      {tiles.length > 0 && (
+      <div className="w-full sm:w-[calc(42%+3.5rem)] flex items-stretch gap-2">
+      <div className="flex-1 min-w-0 space-y-3">
         {tiles.map((tile) => {
           const TileIcon = iconOf(c.v(tile, "icon"), Microscope);
           return (
@@ -304,16 +306,21 @@ function SpecialtyStage({ c }: { c: ContentReader }) {
         })}
       </div>
 
-      {/* Connector SVG */}
+      {/* Connector SVG: satu garis dari tengah setiap kartu ke tengah kartu daftar */}
       <svg
-        className="hidden sm:block w-12 h-32 shrink-0 text-slate-300"
-        viewBox="0 0 48 128"
+        className="hidden sm:block w-12 self-stretch shrink-0 text-slate-300"
+        viewBox="0 0 48 100"
+        preserveAspectRatio="none"
         fill="none"
         aria-hidden="true"
       >
-        <path d="M0 30 C22 30, 22 64, 48 64" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M0 98 C22 98, 22 64, 48 64" stroke="currentColor" strokeWidth="1.5" />
+        {tiles.map((tile, i) => {
+          const y = (100 * (i + 0.5)) / tiles.length;
+          return <path key={tile.id} d={`M0 ${y} C22 ${y}, 22 50, 48 50`} stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />;
+        })}
       </svg>
+      </div>
+      )}
 
       {/* Right Unified Registry Card */}
       <div
@@ -377,7 +384,7 @@ function CatalogStage({ card, c, language }: { card: ContentItem; c: ContentRead
   }
 }
 
-/* ── Skalabilitas: gaya batang bertingkat (terikat desain, dipetakan per ID tahap) ── */
+/* ── Skalabilitas: gaya batang bertingkat (dipilih per posisi; tahap terakhir = batang biru) ── */
 interface StepStyle {
   hero: boolean;
   box: string;
@@ -389,7 +396,7 @@ interface StepStyle {
 const STEP_STYLE_LIST: StepStyle[] = [
   {
     hero: false,
-    box: "rounded-3xl bg-[#F4F6F9] border border-slate-200/80 p-6 flex flex-col justify-between min-h-[140px] sm:h-[210px] transition-all duration-300 hover:-translate-y-1 hover:border-blue-200 hover:shadow-md",
+    box: "rounded-3xl bg-[#F4F6F9] border border-slate-200/80 p-6 flex flex-col justify-between min-h-[140px] sm:h-[var(--bar-h,210px)] transition-all duration-300 hover:-translate-y-1 hover:border-blue-200 hover:shadow-md",
     value: "font-display text-4xl sm:text-[42px] font-bold text-slate-800 tracking-tight leading-none",
     segment: "mt-3 text-xs font-semibold text-slate-700",
     desc: "mt-1 text-[11.5px] text-slate-500 leading-relaxed",
@@ -397,7 +404,7 @@ const STEP_STYLE_LIST: StepStyle[] = [
   },
   {
     hero: false,
-    box: "rounded-3xl bg-[#EEF2F7] border border-slate-200/90 p-6 flex flex-col justify-between min-h-[155px] sm:h-[285px] transition-all duration-300 hover:-translate-y-1 hover:border-blue-200 hover:shadow-md",
+    box: "rounded-3xl bg-[#EEF2F7] border border-slate-200/90 p-6 flex flex-col justify-between min-h-[155px] sm:h-[var(--bar-h,285px)] transition-all duration-300 hover:-translate-y-1 hover:border-blue-200 hover:shadow-md",
     value: "font-display text-4xl sm:text-[46px] font-bold text-slate-900 tracking-tight leading-none",
     segment: "mt-3 text-xs font-semibold text-slate-800",
     desc: "mt-1 text-[11.5px] text-slate-600 leading-relaxed",
@@ -405,17 +412,19 @@ const STEP_STYLE_LIST: StepStyle[] = [
   },
   {
     hero: true,
-    box: "group rounded-3xl bg-[#0073FC] text-white p-6 flex flex-col justify-between min-h-[200px] sm:h-[365px] relative overflow-hidden shadow-lg shadow-blue-600/20 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl hover:shadow-blue-600/30",
+    box: "group rounded-3xl bg-[#0073FC] text-white p-6 flex flex-col justify-between min-h-[200px] sm:h-[var(--bar-h,365px)] relative overflow-hidden shadow-lg shadow-blue-600/20 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl hover:shadow-blue-600/30",
     value: "font-display text-5xl sm:text-[54px] font-bold text-white tracking-tight leading-none",
     segment: "mt-3 text-xs font-semibold text-blue-50",
     desc: "mt-1 text-[11.5px] text-blue-100/90 leading-relaxed",
     volume: "",
   },
 ];
-const STEP_STYLES: Record<string, StepStyle> = {
-  "primary-clinics": STEP_STYLE_LIST[0],
-  "regional-hospitals": STEP_STYLE_LIST[1],
-  "reference-labs": STEP_STYLE_LIST[2],
+/** Kolom grid batang skalabilitas sesuai jumlah tahap aktif. */
+const BAR_COLS: Record<number, string> = {
+  1: "sm:grid-cols-1 sm:max-w-[320px] sm:ml-auto",
+  2: "sm:grid-cols-2",
+  3: "sm:grid-cols-3",
+  4: "sm:grid-cols-4 sm:gap-3",
 };
 
 export default function ModulesPageClient({ cmsHero, layout, cta, content }: InnerPageCmsProps) {
@@ -1212,14 +1221,18 @@ export default function ModulesPageClient({ cmsHero, layout, cta, content }: Inn
                 </div>
               </div>
 
-              {/* Right 7 Cols: 3 Stepped Escalating Metric Bars (Ref 4) */}
-              <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5 items-end pt-4">
+              {/* Right 7 Cols: 1–4 Stepped Escalating Metric Bars (Ref 4) */}
+              <div className={cn("lg:col-span-7 grid grid-cols-1 gap-4 sm:gap-5 items-end pt-4", BAR_COLS[steps.length] ?? "sm:grid-cols-3")}>
                 {steps.map((step, idx) => {
-                  const s = STEP_STYLES[step.id] ?? STEP_STYLE_LIST[Math.min(idx, STEP_STYLE_LIST.length - 1)];
+                  // Tahap terakhir = batang biru; tahap lain abu-abu bergantian. Tinggi naik bertahap.
+                  const isLast = idx === steps.length - 1;
+                  const s = isLast ? STEP_STYLE_LIST[2] : STEP_STYLE_LIST[idx % 2];
+                  const barH = steps.length === 1 ? 365 : Math.round(210 + (155 * idx) / (steps.length - 1));
+                  const barStyle = { "--bar-h": `${barH}px` } as React.CSSProperties;
                   if (s.hero) {
                     /* Bright Blue Hero Bar with Vertical Bar Texture */
                     return (
-                      <div key={step.id} className={s.box}>
+                      <div key={step.id} className={s.box} style={barStyle}>
                         <div className="relative z-10">
                           <div className={s.value}>
                             {c.t(step, "value")}
@@ -1246,7 +1259,7 @@ export default function ModulesPageClient({ cmsHero, layout, cta, content }: Inn
                     );
                   }
                   return (
-                    <div key={step.id} className={s.box}>
+                    <div key={step.id} className={s.box} style={barStyle}>
                       <div>
                         <div className={s.value}>
                           {c.t(step, "value")}

@@ -34,6 +34,11 @@ export interface ContentFieldDef {
   max?: number;
   /** Pilihan untuk type "select" (value disimpan apa adanya). */
   options?: { value: string; label: string }[];
+  /**
+   * Untuk type "select": pilihan diambil dari ID item daftar lain di section yang sama
+   * (mis. langkah memilih simpul). `options` tetap dipakai sebagai bawaan bila daftar tidak dikirim.
+   */
+  optionsFromList?: { list: string; labelField: string };
   /** Wajib diisi (untuk field dwibahasa: minimal versi Indonesia). */
   required?: boolean;
   help?: string;
@@ -116,6 +121,11 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 
 function normalizeValue(f: ContentFieldDef, raw: unknown, fallback: string | undefined): string {
   const s = asString(raw);
+  if (f.type === "select" && f.optionsFromList) {
+    // Nilai = ID item daftar lain; kecocokan dengan daftar diperiksa saat validasi simpan.
+    if (s !== undefined && (s === "" || ITEM_ID_PATTERN.test(s))) return s;
+    return fallback ?? "";
+  }
   if (f.type === "select") {
     const allowed = (f.options || []).map((o) => o.value);
     if (s !== undefined && allowed.includes(s)) return s;
@@ -212,6 +222,12 @@ export function validateSectionContent(
   const inFields = isObj(src.fields) ? src.fields : {};
   const inLists = isObj(src.lists) ? src.lists : {};
 
+  /** ID item daftar lain di section ini (versi kiriman bila ada, selain itu bawaan). */
+  const listIdsFor = (listKey: string): string[] => {
+    const sent = inLists[listKey];
+    const items: unknown[] = Array.isArray(sent) ? sent : defaults?.lists?.[listKey] || [];
+    return items.map((it) => (isObj(it) && typeof it.id === "string" ? it.id : "")).filter(Boolean);
+  };
   const checkValue = (f: ContentFieldDef, key: string, v: unknown, where: string) => {
     if (v === undefined || v === null) return;
     if (typeof v !== "string") return errors.push(`${where}: harus berupa teks.`);
@@ -219,7 +235,10 @@ export function validateSectionContent(
     if ((f.type === "url" || f.type === "image") && !isSafeContentUrl(v)) {
       errors.push(`${where}: URL harus berupa path relatif (/...), anchor (#...), atau http(s)://`);
     }
-    if (f.type === "select" && v !== "" && !(f.options || []).some((o) => o.value === v)) {
+    if (f.type === "select" && f.optionsFromList) {
+      const listIds = listIdsFor(f.optionsFromList.list);
+      if (v !== "" && !listIds.includes(v)) errors.push(`${where}: pilihan '${v}' tidak ada di daftar.`);
+    } else if (f.type === "select" && v !== "" && !(f.options || []).some((o) => o.value === v)) {
       errors.push(`${where}: pilihan '${v}' tidak dikenal.`);
     }
   };

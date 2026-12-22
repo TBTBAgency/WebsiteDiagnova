@@ -40,6 +40,8 @@ function emptyItem(list: ContentListDef): ContentItem {
     if (isBilingual(f)) {
       item[`${f.key}Id`] = "";
       item[`${f.key}En`] = "";
+    } else if (f.type === "select" && f.optionsFromList) {
+      item[f.key] = "";
     } else if (f.type === "select") {
       const opts = f.options || [];
       item[f.key] = (opts.find((o) => o.value === "none") ?? opts[0])?.value ?? "";
@@ -55,11 +57,14 @@ function FieldInput({
   obj,
   onChange,
   testId,
+  dynamicOptions,
 }: {
   field: ContentFieldDef;
   obj: Record<string, unknown>;
   onChange: (key: string, value: string) => void;
   testId: string;
+  /** Pilihan dari daftar lain (field.optionsFromList). */
+  dynamicOptions?: { value: string; label: string }[];
 }) {
   const { t } = useAdminLang();
   const label = `${field.label}${field.required ? " *" : ""}`;
@@ -99,7 +104,8 @@ function FieldInput({
       <label className="block space-y-1 text-xs">
         <span className="font-semibold text-slate-700">{label}</span>
         <select data-testid={testId} className={inputCls} value={(obj[field.key] as string) ?? ""} onChange={(e) => onChange(field.key, e.target.value)}>
-          {(field.options || []).map((o) => (
+          {dynamicOptions && <option value="">{t("— Pilih —", "— Select —")}</option>}
+          {(dynamicOptions ?? field.options ?? []).map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
             </option>
@@ -431,6 +437,14 @@ export function SectionContentEditor({
                             field={f}
                             obj={item}
                             testId={`content-item-field-${sectionKey}-${list.key}-${i}-${f.key}`}
+                            dynamicOptions={
+                              f.optionsFromList
+                                ? (draft.lists[f.optionsFromList.list] || []).map((it) => ({
+                                    value: it.id,
+                                    label: pickText(it as Record<string, unknown>, f.optionsFromList!.labelField, "ID") || it.id,
+                                  }))
+                                : undefined
+                            }
                             onChange={(k, v) => setList(list.key, (xs) => xs.map((x, j) => (j === i ? { ...x, [k]: v } : x)))}
                           />
                         ))}

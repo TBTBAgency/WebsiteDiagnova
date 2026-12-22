@@ -126,13 +126,23 @@ export const INTEGRATION_CONTENT: PageContentSpec = {
           key: "nodes",
           label: "Simpul Integrasi",
           itemLabel: "Simpul",
-          maxItems: 5,
+          maxItems: 8,
           minItems: 1,
-          fixedCount: true,
           summaryField: "tabLabel",
-          help: "Posisi simpul pada diagram terikat desain. ID simpul juga dipakai sebagai tautan #anchor (mis. /integration#rme).",
+          help: "Simpul tampil di kiri atau kanan hub sesuai pilihan Posisi; garis penghubung menyesuaikan otomatis (maks. 4 per sisi agar rapi). ID simpul juga dipakai sebagai tautan #anchor (mis. /integration#rme).",
           fields: [
             iconField(),
+            {
+              key: "side",
+              label: "Posisi pada diagram",
+              type: "select",
+              options: [
+                { value: "auto", label: "Otomatis (bawaan)" },
+                { value: "left", label: "Kiri hub (sumber data: alat, gateway)" },
+                { value: "right", label: "Kanan hub (tujuan: SIMRS, RME, SATUSEHAT)" },
+              ],
+              help: "Otomatis: simpul bawaan di posisi aslinya, simpul baru di kanan.",
+            },
             { key: "tabLabel", label: "Nama simpul", type: "text", required: true, max: 60 },
             { key: "shortDesc", label: "Deskripsi singkat simpul", type: "text", max: 80 },
             { key: "name", label: "Judul panel detail", type: "text", required: true, max: 120 },
@@ -152,7 +162,7 @@ export const INTEGRATION_CONTENT: PageContentSpec = {
           summaryField: "title",
           help: "Setiap langkah ditampilkan pada simpul yang dipilih, sesuai urutan daftar.",
           fields: [
-            { key: "node", label: "Simpul", type: "select", options: NODE_OPTIONS },
+            { key: "node", label: "Simpul", type: "select", options: NODE_OPTIONS, optionsFromList: { list: "nodes", labelField: "tabLabel" } },
             { key: "tag", label: "Tahap", type: "text", max: 30 },
             {
               key: "status",
