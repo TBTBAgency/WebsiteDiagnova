@@ -7,9 +7,19 @@ import {
   Cpu,
   Activity,
   CheckCircle2,
+  FlaskConical,
+  ShieldCheck,
+  Send,
+  FileText,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/providers/LanguageProvider";
+import {
+  WORKFLOW_DEFAULT_ICONS,
+  WORKFLOW_ICON_OPTIONS,
+  computeWorkflowLayout,
+  type WorkflowIcon,
+} from "@/lib/cms-homepage-lists";
 
 interface WorkflowStep {
   id: string;
@@ -17,7 +27,7 @@ interface WorkflowStep {
   title: string;
   shortTitle: string;
   description: string;
-  iconName: "qrcode" | "cpu" | "activity" | "check";
+  iconName: WorkflowIcon;
   // Desktop coordinates & metrics
   cardLeft: string;
   cardTop: string;
@@ -163,8 +173,20 @@ function getStepIcon(name: WorkflowStep["iconName"], className = "h-4 w-4") {
       return <Activity className={className} />;
     case "check":
       return <CheckCircle2 className={className} />;
+    case "flask":
+      return <FlaskConical className={className} />;
+    case "shield":
+      return <ShieldCheck className={className} />;
+    case "send":
+      return <Send className={className} />;
+    case "file":
+      return <FileText className={className} />;
+    default:
+      return <CheckCircle2 className={className} />;
   }
 }
+
+const ICON_VALUES = WORKFLOW_ICON_OPTIONS.map((o) => o.value as string);
 
 export interface WorkflowSectionProps {
   initialData?: {
@@ -176,19 +198,31 @@ export function WorkflowSection({ initialData }: WorkflowSectionProps = {}) {
   const { language } = useLanguage();
   const baseSteps = language === "ID" ? workflowStepsID : workflowStepsEN;
 
-  // Langkah yang dinonaktifkan admin (isActive === false) tidak ditampilkan (di halaman publik
-  // sudah dibuang di server). Isi & ikon mengikuti langkah aslinya (dicocokkan lewat id), sedangkan
-  // posisi kartu di DNA dan nomor langkah diurutkan ulang agar tidak ada slot kosong di tengah.
+  // Langkah dari CMS (urutan = urutan admin). Langkah nonaktif tidak ditampilkan (di halaman publik
+  // sudah dibuang di server). Teks kosong pada langkah bawaan memakai teks aslinya (dicocokkan lewat
+  // id); langkah baru memakai teks dari admin. Nomor langkah diurutkan ulang. Posisi kartu di DNA:
+  // tepat 4 langkah → posisi desain asli; jumlah lain → dihitung otomatis (computeWorkflowLayout).
   const cmsSteps: any[] | undefined = initialData?.section?.extraContent?.steps;
   const dynamicSteps: WorkflowStep[] | null = Array.isArray(cmsSteps)
     ? cmsSteps
-        .map((cmsStep: any, idx: number) => ({ cmsStep, idx }))
-        .filter(({ cmsStep }) => cmsStep && cmsStep.isActive !== false)
-        .map(({ cmsStep, idx }, i) => {
-          const content = baseSteps.find((b) => b.id === cmsStep.id) || baseSteps[idx] || baseSteps[0];
+        .filter((cmsStep: any) => cmsStep && cmsStep.isActive !== false)
+        .slice(0, 6)
+        .map((cmsStep: any, i: number) => {
+          const builtin = baseSteps.find((b) => b.id === cmsStep.id);
+          const content = builtin || baseSteps[0];
           const slot = baseSteps[i] || content;
+          const icon: WorkflowIcon = ICON_VALUES.includes(cmsStep.icon)
+            ? cmsStep.icon
+            : WORKFLOW_DEFAULT_ICONS[cmsStep.id] || "check";
+          const pickText = (id: string | undefined, en: string | undefined, fallback: string) => {
+            const primary = language === "ID" ? id : en;
+            const secondary = language === "ID" ? en : id;
+            return primary || (builtin ? fallback : secondary || "");
+          };
           return {
             ...content,
+            id: String(cmsStep.id || `step-x${i}`),
+            iconName: icon,
             cardLeft: slot.cardLeft,
             cardTop: slot.cardTop,
             cardWidthPx: slot.cardWidthPx,
@@ -196,9 +230,9 @@ export function WorkflowSection({ initialData }: WorkflowSectionProps = {}) {
             lineOffsetPx: slot.lineOffsetPx,
             dnaPercentX: slot.dnaPercentX,
             number: String(i + 1).padStart(2, "0"),
-            title: (language === "ID" ? cmsStep.titleId : cmsStep.titleEn) || content.title,
-            shortTitle: (language === "ID" ? cmsStep.shortTitleId : cmsStep.shortTitleEn) || content.shortTitle,
-            description: (language === "ID" ? cmsStep.descriptionId : cmsStep.descriptionEn) || content.description,
+            title: pickText(cmsStep.titleId, cmsStep.titleEn, content.title),
+            shortTitle: pickText(cmsStep.shortTitleId, cmsStep.shortTitleEn, content.shortTitle),
+            description: pickText(cmsStep.descriptionId, cmsStep.descriptionEn, content.description),
           };
         })
     : null;
@@ -224,13 +258,24 @@ export function WorkflowSection({ initialData }: WorkflowSectionProps = {}) {
   const canvasRef = useRef<HTMLDivElement>(null);
 
   const [isHeaderVisible, setIsHeaderVisible] = useState(false);
-  const [activeSteps, setActiveSteps] = useState<boolean[]>([
-    false,
-    false,
-    false,
-    false,
-  ]);
+  const stepCount = workflowSteps.length;
+  const [activeSteps, setActiveSteps] = useState<boolean[]>([]);
   const [hoveredStep, setHoveredStep] = useState<number | null>(null);
+
+  // Ukuran kanvas desktop, untuk menghitung posisi kartu bila jumlah langkah bukan 4.
+  const [canvasSize, setCanvasSize] = useState<{ w: number; h: number } | null>(null);
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setCanvasSize((prev) => (prev && prev.w === Math.round(width) && prev.h === Math.round(height) ? prev : { w: Math.round(width), h: Math.round(height) }));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const useDesignSlots = stepCount === 4;
+  const computed = !useDesignSlots && canvasSize ? computeWorkflowLayout(stepCount, canvasSize.w, canvasSize.h) : [];
 
   // Scroll detection for header and initial reveals with rAF throttling
   useEffect(() => {
@@ -252,26 +297,14 @@ export function WorkflowSection({ initialData }: WorkflowSectionProps = {}) {
 
           if (canvasRef.current) {
             const cRect = canvasRef.current.getBoundingClientRect();
-            const s1 = cRect.top <= windowHeight * 0.8;
-            const s2 = cRect.top <= windowHeight * 0.68;
-            const s3 = cRect.top <= windowHeight * 0.54;
-            const s4 = cRect.top <= windowHeight * 0.4;
-
+            // Kartu muncul berurutan saat digulir: ambang dari 80% hingga 40% tinggi layar.
+            const n = Math.max(stepCount, 1);
             setActiveSteps((prev) => {
-              const next0 = prev[0] || s1;
-              const next1 = prev[1] || s2;
-              const next2 = prev[2] || s3;
-              const next3 = prev[3] || s4;
-
-              if (
-                prev[0] === next0 &&
-                prev[1] === next1 &&
-                prev[2] === next2 &&
-                prev[3] === next3
-              ) {
-                return prev;
-              }
-              return [next0, next1, next2, next3];
+              const next = Array.from({ length: n }, (_, i) => {
+                const threshold = n === 1 ? 0.8 : 0.8 - (0.4 * i) / (n - 1);
+                return !!prev[i] || cRect.top <= windowHeight * threshold;
+              });
+              return next.length === prev.length && next.every((v, i) => v === prev[i]) ? prev : next;
             });
           }
           ticking = false;
@@ -284,7 +317,7 @@ export function WorkflowSection({ initialData }: WorkflowSectionProps = {}) {
     handleScroll();
 
     return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+  }, [stepCount]);
 
   return (
     <section
@@ -450,8 +483,13 @@ export function WorkflowSection({ initialData }: WorkflowSectionProps = {}) {
             </div>
           </div>
 
-          {/* ── 4 FLUID LIQUID GLASS CARDS (Calibrated DNA-anchored positions) ── */}
+          {/* ── FLUID LIQUID GLASS CARDS (4 langkah: posisi desain asli; lainnya: dihitung otomatis) ── */}
           {workflowSteps.map((step, i) => {
+            const placed = useDesignSlots
+              ? { left: step.cardLeft, top: step.cardTop, width: step.cardWidthPx, height: 138, lineOffset: step.lineOffsetPx, lineHeight: step.lineHeightPx }
+              : computed[i];
+            if (!placed) return null;
+            const compact = placed.height > 138;
             const isStepActive = activeSteps[i];
             const hovered = hoveredStep === i;
             const dimmed = hoveredStep !== null && !hovered;
@@ -466,9 +504,9 @@ export function WorkflowSection({ initialData }: WorkflowSectionProps = {}) {
                 key={step.id}
                 className="absolute z-20 group"
                 style={{
-                  left: step.cardLeft,
-                  top: step.cardTop,
-                  width: `${step.cardWidthPx}px`,
+                  left: placed.left,
+                  top: placed.top,
+                  width: `${placed.width}px`,
                 }}
                 onMouseEnter={() => setHoveredStep(i)}
                 onMouseLeave={() => setHoveredStep(null)}
@@ -476,20 +514,21 @@ export function WorkflowSection({ initialData }: WorkflowSectionProps = {}) {
                 {/* Frosted Liquid Glass Card (Explicit 138px height keeps line and DNA dot precisely anchored) */}
                 <div
                   className={cn(
-                    "relative h-[138px] rounded-2xl p-4.5 sm:p-5 backdrop-blur-xl border transition-all duration-300 ease-out cursor-pointer select-none flex flex-col justify-between overflow-hidden gpu-layer",
+                    "relative rounded-2xl p-4.5 sm:p-5 backdrop-blur-xl border transition-all duration-300 ease-out cursor-pointer select-none flex flex-col justify-between overflow-hidden gpu-layer",
                     hovered
                       ? "bg-white/[0.24] border-white/50 shadow-[0_8px_25px_rgba(255,255,255,0.2)] -translate-y-1"
                       : dimmed
                       ? "bg-white/[0.09] border-white/15 opacity-75"
                       : "bg-white/[0.14] border-white/20 shadow-[0_2px_8px_rgba(0,0,0,0.03)]"
                   )}
-                  style={
-                    isStepActive
+                  style={{
+                    height: `${placed.height}px`,
+                    ...(isStepActive
                       ? {
                           animation: `wfCardBloom 0.52s cubic-bezier(0.16, 1, 0.3, 1) ${cardDelay}ms both`,
                         }
-                      : { opacity: 0 }
-                  }
+                      : { opacity: 0 }),
+                  }}
                 >
                   {/* Subtle top optical glass reflection highlight */}
                   <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/50 to-transparent pointer-events-none" />
@@ -512,7 +551,7 @@ export function WorkflowSection({ initialData }: WorkflowSectionProps = {}) {
                       <div className="p-1 rounded-md bg-white/15 text-white/90">
                         {getStepIcon(step.iconName, "h-3.5 w-3.5")}
                       </div>
-                      <h3 className="font-semibold text-white text-[14.5px] xl:text-[15px] leading-snug tracking-tight">
+                      <h3 className={cn("font-semibold text-white text-[14.5px] xl:text-[15px] leading-snug tracking-tight", compact && "line-clamp-2 text-[14px]")}>
                         {step.title}
                       </h3>
                     </div>
@@ -522,7 +561,7 @@ export function WorkflowSection({ initialData }: WorkflowSectionProps = {}) {
                   </div>
 
                   {/* Description: Clean left-aligned copy */}
-                  <p className="text-[12.5px] xl:text-[13px] text-white/80 font-light leading-[1.6] text-left">
+                  <p className={cn("text-[12.5px] xl:text-[13px] text-white/80 font-light leading-[1.6] text-left", compact && "line-clamp-4 text-[12px] xl:text-[12.5px] leading-[1.5]")}>
                     {step.description}
                   </p>
                 </div>
@@ -531,10 +570,10 @@ export function WorkflowSection({ initialData }: WorkflowSectionProps = {}) {
                 <div
                   className="absolute pointer-events-none origin-bottom"
                   style={{
-                    left: `${step.lineOffsetPx}px`,
-                    top: "138px",
+                    left: `${placed.lineOffset}px`,
+                    top: `${placed.height}px`,
                     width: "1px",
-                    height: `calc(${step.lineHeightPx}px + var(--dna-offset))`,
+                    height: `calc(${placed.lineHeight}px + var(--dna-offset))`,
                     background:
                       "linear-gradient(to top, rgba(255,255,255,0.75), rgba(255,255,255,0.3))",
                     boxShadow: hovered
@@ -554,8 +593,8 @@ export function WorkflowSection({ initialData }: WorkflowSectionProps = {}) {
                 <div
                   className="absolute pointer-events-none flex items-center justify-center"
                   style={{
-                    left: `${step.lineOffsetPx - 4}px`,
-                    top: `calc(${138 + step.lineHeightPx - 4}px + var(--dna-offset))`,
+                    left: `${placed.lineOffset - 4}px`,
+                    top: `calc(${placed.height + placed.lineHeight - 4}px + var(--dna-offset))`,
                     width: "8px",
                     height: "8px",
                     ...(isStepActive

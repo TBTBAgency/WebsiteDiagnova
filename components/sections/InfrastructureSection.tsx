@@ -1,15 +1,16 @@
 "use client";
 
 import React from "react";
-import { Zap, Network, Sparkles } from "lucide-react";
+import { Zap, Network, Sparkles, ShieldCheck, Cpu, Database, Clock, BarChart3 } from "lucide-react";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { SectionBadge } from "@/components/ui/SectionBadge";
+import { INFRA_DEFAULT_ICONS, INFRA_ICON_OPTIONS, type InfraIcon } from "@/lib/cms-homepage-lists";
 
 interface InfrastructureCard {
   id: string;
   title: string;
   description: string;
-  iconName: "automation" | "integration" | "ai";
+  iconName: InfraIcon;
 }
 
 const infrastructureCardsID: InfrastructureCard[] = [
@@ -68,8 +69,22 @@ function getCardIcon(iconName: InfrastructureCard["iconName"], className = "h-5 
       return <Network className={className} />;
     case "ai":
       return <Sparkles className={className} />;
+    case "shield":
+      return <ShieldCheck className={className} />;
+    case "cpu":
+      return <Cpu className={className} />;
+    case "database":
+      return <Database className={className} />;
+    case "clock":
+      return <Clock className={className} />;
+    case "chart":
+      return <BarChart3 className={className} />;
+    default:
+      return <Sparkles className={className} />;
   }
 }
+
+const ICON_VALUES = INFRA_ICON_OPTIONS.map((o) => o.value as string);
 
 export interface InfrastructureSectionProps {
   initialData?: {
@@ -81,16 +96,34 @@ export function InfrastructureSection({ initialData }: InfrastructureSectionProp
   const { language } = useLanguage();
   const baseCards = language === "ID" ? infrastructureCardsID : infrastructureCardsEN;
 
-  const dynamicCards: InfrastructureCard[] | null = initialData?.section?.extraContent?.cards?.map((cmsCard: any, idx: number) => {
-    const fallback = baseCards[idx] || baseCards[0];
-    return {
-      ...fallback,
-      title: (language === "ID" ? cmsCard.titleId : cmsCard.titleEn) || fallback.title,
-      description: (language === "ID" ? cmsCard.descriptionId : cmsCard.descriptionEn) || fallback.description,
-    };
-  });
+  // Kartu dari CMS (urutan = urutan admin, kartu nonaktif tidak tampil). Teks kosong pada kartu
+  // bawaan memakai teks aslinya (dicocokkan lewat id); kartu baru memakai teks dari admin.
+  const cmsCards: any[] | undefined = initialData?.section?.extraContent?.cards;
+  const dynamicCards: InfrastructureCard[] | null = Array.isArray(cmsCards)
+    ? cmsCards
+        .filter((c: any) => c && c.isActive !== false)
+        .slice(0, 6)
+        .map((cmsCard: any, idx: number) => {
+          // Data lama tanpa id bawaan dicocokkan lewat posisi (perilaku sebelumnya).
+          const builtin = baseCards.find((b) => b.id === cmsCard.id) || (!cmsCard.id ? baseCards[idx] : undefined);
+          const pick = (id: string | undefined, en: string | undefined, fallback: string) => {
+            const primary = language === "ID" ? id : en;
+            const secondary = language === "ID" ? en : id;
+            return primary || (builtin ? fallback : secondary || "");
+          };
+          const iconName: InfraIcon = ICON_VALUES.includes(cmsCard.icon)
+            ? cmsCard.icon
+            : builtin?.iconName || INFRA_DEFAULT_ICONS[cmsCard.id] || "ai";
+          return {
+            id: String(cmsCard.id || `card-${idx}`),
+            iconName,
+            title: pick(cmsCard.titleId, cmsCard.titleEn, builtin?.title || ""),
+            description: pick(cmsCard.descriptionId, cmsCard.descriptionEn, builtin?.description || ""),
+          };
+        })
+    : null;
 
-  const infrastructureCards: InfrastructureCard[] = dynamicCards && dynamicCards.length === 3 ? dynamicCards : baseCards;
+  const infrastructureCards: InfrastructureCard[] = dynamicCards && dynamicCards.length > 0 ? dynamicCards : baseCards;
 
   const sectionBadge =
     (language === "ID" ? initialData?.section?.badgeId : initialData?.section?.badgeEn) ||
@@ -129,7 +162,7 @@ export function InfrastructureSection({ initialData }: InfrastructureSectionProp
             </p>
           </div>
 
-          {/* ═══ RIGHT COLUMN: 3 Clean Stacked Infrastructure Cards ═══ */}
+          {/* ═══ RIGHT COLUMN: Clean Stacked Infrastructure Cards (1–6, diatur dari CMS) ═══ */}
           <div className="lg:col-span-7 flex flex-col gap-5 sm:gap-6">
             {infrastructureCards.map((card) => (
               <div
