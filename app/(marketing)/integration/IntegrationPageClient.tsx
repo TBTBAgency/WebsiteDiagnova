@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import {
   Network,
@@ -55,18 +55,41 @@ const ICONS: Record<string, LucideIcon> = {
 const iconFor = (name: string, fallback: LucideIcon): LucideIcon => ICONS[name] ?? fallback;
 
 /**
- * Geometri diagram hub (desain): posisi setiap simpul ditentukan oleh ID simpul (daftar `nodes`
- * berjumlah tetap). Urutan di bawah = urutan render garis penghubung.
+ * Diagram hub: simpul tampil di kiri atau kanan hub (field "side"; "auto" = posisi asli simpul
+ * bawaan, simpul baru di kanan). Garis penghubung dihitung dari posisi kartu sebenarnya
+ * (diukur di browser), sehingga jumlah simpul per sisi bebas.
  */
-const HUB_CONNECTORS: { nodeId: string; d: string; px: number; py: number }[] = [
-  { nodeId: "analyzer", d: "M 392 64 C 430 64, 430 110, 468 110", px: 392, py: 64 },
-  { nodeId: "connectivity", d: "M 392 156 C 430 156, 430 110, 468 110", px: 392, py: 156 },
-  { nodeId: "simrs-his", d: "M 732 110 C 770 110, 770 38, 808 38", px: 808, py: 38 },
-  { nodeId: "rme", d: "M 732 110 L 808 110", px: 808, py: 110 },
-  { nodeId: "satusehat", d: "M 732 110 C 770 110, 770 182, 808 182", px: 808, py: 182 },
-];
 const LEFT_NODE_IDS = ["analyzer", "connectivity"];
-const RIGHT_NODE_IDS = ["simrs-his", "rme", "satusehat"];
+type HubConnector = { nodeId: string; d: string; px: number; py: number };
+
+function measureConnectors(
+  container: HTMLElement,
+  hub: HTMLElement,
+  nodes: { id: string; side: "left" | "right"; el: HTMLElement | null }[]
+): { size: { w: number; h: number }; lines: HubConnector[] } {
+  const c = container.getBoundingClientRect();
+  const h = hub.getBoundingClientRect();
+  const hubY = h.top + h.height / 2 - c.top;
+  const lines: HubConnector[] = [];
+  for (const n of nodes) {
+    if (!n.el) continue;
+    const r = n.el.getBoundingClientRect();
+    if (r.width === 0) continue;
+    const ny = r.top + r.height / 2 - c.top;
+    if (n.side === "left") {
+      const sx = r.right - c.left;
+      const ex = h.left - c.left;
+      const mx = (sx + ex) / 2;
+      lines.push({ nodeId: n.id, d: `M ${sx} ${ny} C ${mx} ${ny}, ${mx} ${hubY}, ${ex} ${hubY}`, px: sx, py: ny });
+    } else {
+      const sx = h.right - c.left;
+      const ex = r.left - c.left;
+      const mx = (sx + ex) / 2;
+      lines.push({ nodeId: n.id, d: `M ${sx} ${hubY} C ${mx} ${hubY}, ${mx} ${ny}, ${ex} ${ny}`, px: ex, py: ny });
+    }
+  }
+  return { size: { w: Math.round(c.width), h: Math.round(c.height) }, lines };
+}
 
 /* ── Ilustrasi kartu kapabilitas (desain) ───────────────────────────────── */
 
@@ -268,11 +291,41 @@ export default function IntegrationPageClient({ cmsHero, layout, cta, content }:
         .filter((m) => m.val !== "" || m.label !== "")
     : [];
   const currentSteps = current ? allSteps.filter((s) => c.v(s, "node") === current.id) : [];
-  const nodeIndexes = (ids: string[]) =>
-    ids.map((id) => integrations.findIndex((n) => n.id === id)).filter((i) => i !== -1);
-  const connectors = HUB_CONNECTORS.filter((line) => integrations.some((n) => n.id === line.nodeId));
-  const activePath =
-    HUB_CONNECTORS.find((line) => line.nodeId === current?.id)?.d ?? HUB_CONNECTORS[HUB_CONNECTORS.length - 1].d;
+  const sideOf = (item: (typeof integrations)[number]): "left" | "right" => {
+    const s = c.v(item, "side");
+    if (s === "left" || s === "right") return s;
+    return LEFT_NODE_IDS.includes(item.id) ? "left" : "right";
+  };
+  const leftIndexes = integrations.map((n, i) => (sideOf(n) === "left" ? i : -1)).filter((i) => i !== -1);
+  const rightIndexes = integrations.map((n, i) => (sideOf(n) === "right" ? i : -1)).filter((i) => i !== -1);
+  const nodeKey = integrations.map((n) => `${n.id}:${sideOf(n)}`).join("|");
+
+  // Garis penghubung diukur dari posisi kartu (desktop); diperbarui saat ukuran berubah.
+  const diagramRef = useRef<HTMLDivElement>(null);
+  const hubRef = useRef<HTMLDivElement>(null);
+  const nodeRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [hubGeo, setHubGeo] = useState<{ size: { w: number; h: number }; lines: HubConnector[] }>({ size: { w: 0, h: 0 }, lines: [] });
+  useEffect(() => {
+    const container = diagramRef.current;
+    const hub = hubRef.current;
+    if (!container || !hub) return;
+    const update = () => {
+      const next = measureConnectors(
+        container,
+        hub,
+        integrations.map((n) => ({ id: n.id, side: sideOf(n), el: nodeRefs.current[n.id] ?? null }))
+      );
+      setHubGeo((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(update);
+    ro.observe(container);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nodeKey, language]);
+  const connectors = hubGeo.lines;
+  const activePath = connectors.find((line) => line.nodeId === current?.id)?.d ?? connectors[connectors.length - 1]?.d ?? "";
 
   const selectPillar = (idx: number) => {
     setAutoCycle(false);
@@ -434,6 +487,7 @@ export default function IntegrationPageClient({ cmsHero, layout, cta, content }:
 
           {/* Reference 2: Light Dot-Grid Node Canvas with Crisp Opaque Nodes & Flush Connectors */}
           <div
+            ref={diagramRef}
             className="relative rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-8 mb-10 overflow-hidden"
             style={{
               backgroundImage: "radial-gradient(#CBD5E1 1px, transparent 1px)",
@@ -446,8 +500,7 @@ export default function IntegrationPageClient({ cmsHero, layout, cta, content }:
             {/* Desktop Dashed Bezier Connectors (Flush with Card Borders) */}
             <svg
               className="hidden lg:block pointer-events-none absolute inset-0 w-full h-full z-0"
-              viewBox="0 0 1200 220"
-              preserveAspectRatio="none"
+              viewBox={`0 0 ${Math.max(hubGeo.size.w, 1)} ${Math.max(hubGeo.size.h, 1)}`}
               aria-hidden="true"
             >
               {connectors.map((line) => {
@@ -470,25 +523,26 @@ export default function IntegrationPageClient({ cmsHero, layout, cta, content }:
                   </g>
                 );
               })}
-              <circle r="3.5" fill="#0073FC">
-                <animateMotion
-                  dur="1.5s"
-                  repeatCount="indefinite"
-                  path={activePath}
-                />
-              </circle>
+              {activePath && (
+                <circle r="3.5" fill="#0073FC">
+                  <animateMotion key={activePath} dur="1.5s" repeatCount="indefinite" path={activePath} />
+                </circle>
+              )}
             </svg>
 
             <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
               {/* Left Nodes */}
               <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3.5">
-                {nodeIndexes(LEFT_NODE_IDS).map((idx) => {
+                {leftIndexes.map((idx) => {
                   const item = integrations[idx];
                   const Icon = iconFor(c.v(item, "icon"), Network);
                   const active = selectedIdx === idx;
                   return (
                     <button
                       key={item.id}
+                      ref={(el) => {
+                        nodeRefs.current[item.id] = el;
+                      }}
                       type="button"
                       onClick={() => selectPillar(idx)}
                       className={cn(
@@ -517,7 +571,7 @@ export default function IntegrationPageClient({ cmsHero, layout, cta, content }:
 
               {/* Center Double-Ringed Hub Card */}
               <div className="lg:col-span-4 flex justify-center py-2">
-                <div className="w-full max-w-[270px] rounded-2xl bg-white border border-slate-200 ring-4 ring-slate-100/90 p-5 shadow-sm">
+                <div ref={hubRef} className="w-full max-w-[270px] rounded-2xl bg-white border border-slate-200 ring-4 ring-slate-100/90 p-5 shadow-sm">
                   <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center gap-2">
                       <div className="h-8 w-8 rounded-lg bg-[#E8F1FD] text-[#0073FC] flex items-center justify-center">
@@ -545,13 +599,16 @@ export default function IntegrationPageClient({ cmsHero, layout, cta, content }:
 
               {/* Right Nodes */}
               <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-2.5">
-                {nodeIndexes(RIGHT_NODE_IDS).map((idx) => {
+                {rightIndexes.map((idx) => {
                   const item = integrations[idx];
                   const Icon = iconFor(c.v(item, "icon"), Network);
                   const active = selectedIdx === idx;
                   return (
                     <button
                       key={item.id}
+                      ref={(el) => {
+                        nodeRefs.current[item.id] = el;
+                      }}
                       type="button"
                       onClick={() => selectPillar(idx)}
                       className={cn(

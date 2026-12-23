@@ -120,10 +120,9 @@ export const MODULES_CONTENT: PageContentSpec = {
           key: "specialtyTiles",
           label: "Ilustrasi Spesialisasi › Kartu Modul Kiri",
           itemLabel: "Kartu Modul",
-          maxItems: 2,
-          fixedCount: true,
+          maxItems: 4,
           summaryField: "title",
-          help: "Dua kartu kecil di kiri ilustrasi \"Spesialisasi\" (jumlah tetap karena terhubung garis ke kartu daftar).",
+          help: "Kartu kecil di kiri ilustrasi \"Spesialisasi\" (maks. 4); garis penghubung ke kartu daftar menyesuaikan jumlah kartu.",
           fields: [
             { key: "icon", label: "Ikon", type: "select", options: ICON_OPTIONS },
             {
@@ -187,10 +186,10 @@ export const MODULES_CONTENT: PageContentSpec = {
           key: "steps",
           label: "Batang Skalabilitas",
           itemLabel: "Tahap",
-          maxItems: 3,
-          fixedCount: true,
+          maxItems: 4,
+          minItems: 1,
           summaryField: "segment",
-          help: "Tiga batang bertingkat (tinggi & warna terikat desain). Tahap ke-3 (batang biru) menampilkan tekstur grafik, bukan volume.",
+          help: "1–4 batang bertingkat; tinggi naik bertahap sesuai urutan. Tahap terakhir (batang biru) menampilkan tekstur grafik, bukan volume.",
           fields: [
             { key: "value", label: "Angka", type: "text", max: 20, required: true },
             { key: "segment", label: "Segmen Fasilitas", type: "text", required: true },
