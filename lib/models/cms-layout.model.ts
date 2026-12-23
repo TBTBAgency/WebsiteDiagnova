@@ -13,6 +13,7 @@ import {
   CUSTOM_KEY_PATTERN,
   CmsPageKey,
   ResolvedSection,
+  SectionDefinition,
   StoredSection,
   defaultPageLayout,
   getPageDefinition,
@@ -179,7 +180,7 @@ const contentSchema = z
   })
   .strict();
 
-const sectionSchema = z.object({
+export const sectionSchema = z.object({
   key: z.string().min(1).max(60),
   type: z.enum(["builtin", "custom"]),
   isActive: z.boolean(),
@@ -193,7 +194,7 @@ export const savePageLayoutSchema = z.object({
 
 const TEXT_FIELDS = ["badgeId", "badgeEn", "titleId", "titleEn", "subtitleId", "subtitleEn"] as const;
 
-function compact<T extends Record<string, unknown>>(obj: T | undefined): Partial<T> | undefined {
+export function compact<T extends Record<string, unknown>>(obj: T | undefined): Partial<T> | undefined {
   if (!obj) return undefined;
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(obj)) {
@@ -215,8 +216,38 @@ export async function savePageLayout(input: unknown, userId?: string) {
   }
   const { page, sections } = parsed.data;
   const def = getPageDefinition(page)!;
-  const builtinKeys = new Map(def.sections.map((s) => [s.key, s]));
+  const stored = buildStoredSections(def, sections);
 
+  const sectionKey = layoutSectionKey(page);
+  const { existing, saved } = await writeLayoutRow(
+    sectionKey,
+    (input as { baseUpdatedAt?: unknown })?.baseUpdatedAt,
+    (prev) => ({ ...prev, sections: stored }),
+    userId,
+    "Tata letak halaman ini telah diubah oleh admin lain. Muat ulang lalu ulangi perubahan."
+  );
+
+  await recordAuditLog({
+    userId,
+    action: existing ? "UPDATE_PAGE_LAYOUT" : "CREATE_PAGE_LAYOUT",
+    entity: "cms_sections",
+    recordId: sectionKey,
+    oldValue: existing ? ({ sections: (existing.extraContent as { sections?: unknown })?.sections ?? null } as Record<string, unknown>) : undefined,
+    newValue: { sections: stored } as unknown as Record<string, unknown>,
+  });
+
+  return { page, sections: resolvePageLayout(page, saved.extraContent), path: def.path };
+}
+
+/**
+ * Validasi + normalisasi daftar section kiriman admin menjadi StoredSection[] untuk satu
+ * definisi halaman (bawaan atau kustom). Urutan = urutan array; section terkunci selalu pertama.
+ */
+export function buildStoredSections(
+  def: { label: string; sections: SectionDefinition[] },
+  sections: z.infer<typeof sectionSchema>[]
+): StoredSection[] {
+  const builtinKeys = new Map(def.sections.map((s) => [s.key, s]));
   const seen = new Set<string>();
   const stored: StoredSection[] = [];
   sections.forEach((s, index) => {
@@ -253,26 +284,7 @@ export async function savePageLayout(input: unknown, userId?: string) {
   // Section terkunci selalu pertama.
   stored.sort((a, b) => Number(!!builtinKeys.get(b.key)?.locked) - Number(!!builtinKeys.get(a.key)?.locked) || a.sortOrder - b.sortOrder);
   stored.forEach((s, i) => (s.sortOrder = (i + 1) * 10));
-
-  const sectionKey = layoutSectionKey(page);
-  const { existing, saved } = await writeLayoutRow(
-    sectionKey,
-    (input as { baseUpdatedAt?: unknown })?.baseUpdatedAt,
-    (prev) => ({ ...prev, sections: stored }),
-    userId,
-    "Tata letak halaman ini telah diubah oleh admin lain. Muat ulang lalu ulangi perubahan."
-  );
-
-  await recordAuditLog({
-    userId,
-    action: existing ? "UPDATE_PAGE_LAYOUT" : "CREATE_PAGE_LAYOUT",
-    entity: "cms_sections",
-    recordId: sectionKey,
-    oldValue: existing ? ({ sections: (existing.extraContent as { sections?: unknown })?.sections ?? null } as Record<string, unknown>) : undefined,
-    newValue: { sections: stored } as unknown as Record<string, unknown>,
-  });
-
-  return { page, sections: resolvePageLayout(page, saved.extraContent), path: def.path };
+  return stored;
 }
 
 /**
@@ -282,7 +294,7 @@ export async function savePageLayout(input: unknown, userId?: string) {
  *   penyimpanan tata letak dan konten section pada baris yang sama tidak saling menimpa
  *   walaupun terjadi bersamaan.
  */
-async function writeLayoutRow(
+export async function writeLayoutRow(
   sectionKey: string,
   baseUpdatedAt: unknown,
   mutate: (prev: Record<string, unknown>) => Record<string, unknown>,

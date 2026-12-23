@@ -9,6 +9,8 @@ import {
   savePageSectionContent,
   savePageSection,
 } from "@/lib/models/cms-layout.model";
+import { listCustomPagesForAdmin, saveCustomPageLayout } from "@/lib/models/custom-page.model";
+import { isCustomPageKey } from "@/lib/cms-layout";
 import { ApiResponse } from "@/types";
 
 export const dynamic = "force-dynamic";
@@ -17,11 +19,14 @@ export const dynamic = "force-dynamic";
  * GET /api/admin/cms/layout
  * Tata letak (urutan, aktif/nonaktif, teks header, section kustom) + hero setiap halaman publik.
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
   const guard = await requireAdmin();
   if (!guard.ok) return guard.response;
   try {
-    const pages = await getAllPageLayoutsForAdmin();
+    // ?custom=1 → sertakan halaman kustom buatan admin (dipakai menu Halaman & Section).
+    const withCustom = request.nextUrl.searchParams.get("custom") === "1";
+    const [builtin, custom] = await Promise.all([getAllPageLayoutsForAdmin(), withCustom ? listCustomPagesForAdmin() : Promise.resolve([])]);
+    const pages = [...builtin, ...custom];
     return NextResponse.json<ApiResponse>({ success: true, message: "Tata letak halaman dimuat.", data: pages });
   } catch (error) {
     console.error("GET CMS layout error:", error);
@@ -49,7 +54,9 @@ export async function PUT(request: NextRequest) {
 
   try {
     let result: { path: string } & Record<string, unknown>;
-    if (body?.action === "layout") {
+    if (body?.action === "layout" && typeof body.page === "string" && isCustomPageKey(body.page)) {
+      result = await saveCustomPageLayout(body, guard.session.userId);
+    } else if (body?.action === "layout") {
       result = await savePageLayout(body, guard.session.userId);
     } else if (body?.action === "hero") {
       result = await savePageHero(body, guard.session.userId);

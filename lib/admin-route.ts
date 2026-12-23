@@ -11,7 +11,7 @@
  */
 
 /** Segmen top-level yang sudah dipakai aplikasi dan tidak boleh dijadikan path login. */
-const RESERVED_SEGMENTS = new Set([
+export const RESERVED_SEGMENTS = new Set([
   "admin", "api", "auth", "demo", "demo-expired", "uploads", "images", "icons", "_next",
   "platform", "solutions", "modules", "nova-ai", "integration", "request-demo", "privacy", "terms", "artikel",
   "sitemap.xml", "robots.txt", "favicon.ico",
