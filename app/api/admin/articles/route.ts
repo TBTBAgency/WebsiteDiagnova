@@ -47,7 +47,7 @@ export async function POST(request: NextRequest) {
       action: "ARTICLE_CREATED",
       entity: "Article",
       recordId: article.id,
-      newValue: { title: article.title, slug: article.slug, isPublished: article.isPublished },
+      newValue: { title: article.title, slug: article.slug, isPublished: article.isPublished, sortOrder: article.sortOrder },
       ipAddress,
       userAgent,
     });

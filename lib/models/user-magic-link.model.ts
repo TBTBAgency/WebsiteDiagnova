@@ -20,7 +20,7 @@ export type { MagicLinkEligibility };
 
 const userWithLeads = {
   role: true,
-  leads: { select: { id: true, approvalStatus: true, createdAt: true } },
+  leads: { select: { id: true, approvalStatus: true, createdAt: true, status: true } },
 } as const;
 
 export async function getMagicLinkEligibility(userId: string): Promise<MagicLinkEligibility> {

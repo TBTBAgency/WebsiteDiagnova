@@ -27,6 +27,8 @@ type FormState = {
   coverImage: string;
   content: string;
   isPublished: boolean;
+  /** Teks dari input angka; kosong = urutan otomatis. */
+  sortOrder: string;
 };
 
 const EMPTY_FORM: FormState = {
@@ -37,6 +39,7 @@ const EMPTY_FORM: FormState = {
   coverImage: "",
   content: "",
   isPublished: false,
+  sortOrder: "",
 };
 
 /** Sama dengan slugify di server; hanya untuk pratinjau URL. */
@@ -115,6 +118,7 @@ export default function AdminArticlesPage() {
       coverImage: a.coverImage || "",
       content: a.content,
       isPublished: a.isPublished,
+      sortOrder: a.sortOrder != null ? String(a.sortOrder) : "",
     });
     setSlugTouched(true);
     setShowPreview(false);
@@ -140,7 +144,12 @@ export default function AdminArticlesPage() {
       const res = await fetch(editingId ? `/api/admin/articles/${editingId}` : "/api/admin/articles", {
         method: editingId ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, isPublished, slug: slugTouched ? form.slug : "" }),
+        body: JSON.stringify({
+          ...form,
+          isPublished,
+          slug: slugTouched ? form.slug : "",
+          sortOrder: form.sortOrder.trim() === "" ? null : Number(form.sortOrder),
+        }),
       });
       const json = await res.json().catch(() => null);
       if (res.ok && json?.success) {
@@ -196,8 +205,8 @@ export default function AdminArticlesPage() {
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
             {t(
-              "Kelola artikel untuk halaman publik /artikel. Artikel tidak ditampilkan di beranda.",
-              "Manage articles for the public /artikel page. Articles are not shown on the homepage."
+              "Kelola artikel untuk halaman publik /artikel. Urutan daftar di bawah sama dengan urutan di halaman publik.",
+              "Manage articles for the public /artikel page. The list below follows the same order as the public page."
             )}
           </p>
         </div>
@@ -294,6 +303,14 @@ export default function AdminArticlesPage() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
+                    {a.sortOrder != null && (
+                      <span
+                        className="text-[10px] font-semibold px-2 py-0.5 rounded-full border bg-blue-50 text-blue-700 border-blue-200"
+                        title={t("Urutan tampil", "Display order")}
+                      >
+                        {t("Urutan", "Order")} {a.sortOrder}
+                      </span>
+                    )}
                     <span
                       className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
                         a.isPublished
@@ -408,16 +425,41 @@ export default function AdminArticlesPage() {
                 </p>
               </div>
 
-              <div className="space-y-1">
-                <label className="font-semibold text-slate-700">{t("Penulis", "Author")}</label>
-                <input
-                  type="text"
-                  value={form.authorName}
-                  onChange={(e) => patch({ authorName: e.target.value })}
-                  placeholder={t("Contoh: Tim Diagnova", "Example: Diagnova Team")}
-                  className={inputCls}
-                />
+              <div className="grid gap-4 sm:grid-cols-[1fr_180px]">
+                <div className="space-y-1">
+                  <label className="font-semibold text-slate-700">{t("Penulis", "Author")}</label>
+                  <input
+                    type="text"
+                    value={form.authorName}
+                    onChange={(e) => patch({ authorName: e.target.value })}
+                    placeholder={t("Contoh: Tim Diagnova", "Example: Diagnova Team")}
+                    className={inputCls}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="article-sort-order" className="font-semibold text-slate-700">
+                    {t("Urutan tampil", "Display order")}
+                  </label>
+                  <input
+                    id="article-sort-order"
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={9999}
+                    step={1}
+                    value={form.sortOrder}
+                    onChange={(e) => patch({ sortOrder: e.target.value.replace(/[^0-9]/g, "").slice(0, 4) })}
+                    placeholder={t("Otomatis", "Automatic")}
+                    className={inputCls}
+                  />
+                </div>
               </div>
+              <p className="-mt-2 text-[11px] text-slate-500">
+                {t(
+                  "Urutan: 1 tampil paling atas. Kosongkan agar otomatis, diurutkan dari yang terbaru setelah artikel bernomor.",
+                  "Order: 1 shows first. Leave empty for automatic, newest first after numbered articles."
+                )}
+              </p>
 
               <div className="space-y-1">
                 <label className="font-semibold text-slate-700">{t("Ringkasan", "Summary")}</label>

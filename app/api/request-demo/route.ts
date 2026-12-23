@@ -6,6 +6,8 @@ import { ApiResponse } from "@/types";
 import { getClientInfo } from "@/lib/auth-guard";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { recordAuditLog } from "@/lib/models/audit.model";
+import { findActiveLeadByPhone } from "@/lib/models/lead.model";
+import { PHONE_DUPLICATE_ID } from "@/lib/phone";
 
 export async function POST(request: NextRequest) {
   try {
@@ -45,6 +47,14 @@ export async function POST(request: NextRequest) {
     }
 
     const leadData = validationResult.data;
+
+    // Satu nomor WhatsApp hanya untuk satu permohonan demo (kecuali yang sudah dibatalkan).
+    if (await findActiveLeadByPhone(leadData.phone)) {
+      return NextResponse.json<ApiResponse>(
+        { success: false, message: PHONE_DUPLICATE_ID, errors: { phone: [PHONE_DUPLICATE_ID] } },
+        { status: 409 }
+      );
+    }
 
     // Save lead record permanently to PostgreSQL
     const savedRecord = await saveLead(leadData);

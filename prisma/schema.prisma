@@ -55,6 +55,10 @@ model Lead {
   approvedAt         DateTime?          @map("approved_at")
   approvedBy         String?            @map("approved_by") @db.VarChar(100)
   rejectionReason    String?            @map("rejection_reason")
+  /// Diisi saat admin membatalkan demo (status 5 = Dibatalkan).
+  cancelledAt        DateTime?          @map("cancelled_at")
+  cancelledBy        String?            @map("cancelled_by") @db.VarChar(100)
+  cancellationReason String?            @map("cancellation_reason")
   requestedDemoDate  DateTime?          @map("requested_demo_date")
   confirmedDemoDate  DateTime?          @map("confirmed_demo_date")
   demoDate           DateTime?          @map("demo_date")
@@ -361,10 +365,13 @@ model Article {
   authorName  String?   @map("author_name") @db.VarChar(100)
   isPublished Boolean   @default(false) @map("is_published")
   publishedAt DateTime? @map("published_at")
+  /// Urutan tampil manual: angka kecil tampil lebih dulu; null = otomatis (terbaru dulu, setelah yang bernomor).
+  sortOrder   Int?      @map("sort_order")
   updatedBy   String?   @map("updated_by") @db.VarChar(100)
   createdAt   DateTime  @default(now()) @map("created_at")
   updatedAt   DateTime  @updatedAt @map("updated_at")
 
   @@index([isPublished, publishedAt])
+  @@index([isPublished, sortOrder])
   @@map("articles")
 }

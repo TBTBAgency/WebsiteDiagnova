@@ -6,6 +6,7 @@ import {
   getLeadMetrics,
   approveLead,
   rejectLead,
+  cancelLead,
   completeLead,
   extendDemoAccess,
   getLeadHistory,
@@ -17,12 +18,14 @@ import {
   updateLeadStatusSchema,
   approveLeadSchema,
   rejectLeadSchema,
+  cancelLeadSchema,
   extendDemoAccessSchema,
 } from "@/lib/validations";
 import { requireAdmin, getClientInfo } from "@/lib/auth-guard";
 import { recordAuditLog } from "@/lib/models/audit.model";
 import { sendApprovalNotificationEmail } from "@/lib/email";
-import { ApiResponse, InstitutionType, LeadApprovalStatus, LeadFilterQuery } from "@/types";
+import { buildLeadsWorkbook, leadsWorkbookFilename } from "@/lib/exports/leads-xlsx";
+import { ApiResponse, DemoRequestRecord, InstitutionType, LeadApprovalStatus, LeadFilterQuery } from "@/types";
 
 /**
  * Controller untuk mengambil daftar leads dengan filter, pagination, dan metrik
@@ -260,6 +263,65 @@ export async function rejectLeadController(
 }
 
 /**
+ * Controller: admin membatalkan demo (status -> Dibatalkan, Magic Link & akses dicabut).
+ */
+export async function cancelLeadController(
+  request: NextRequest,
+  id: string
+): Promise<NextResponse<ApiResponse>> {
+  try {
+    const guard = await requireAdmin();
+    if (!guard.ok) return guard.response;
+    const session = guard.session;
+
+    const body = await request.json().catch(() => ({}));
+    const validation = cancelLeadSchema.safeParse(body);
+    if (!validation.success) {
+      return NextResponse.json<ApiResponse>(
+        {
+          success: false,
+          message: "Data pembatalan tidak valid.",
+          errors: validation.error.flatten().fieldErrors,
+        },
+        { status: 400 }
+      );
+    }
+
+    const reason = validation.data.cancellationReason || null;
+    const result = await cancelLead(id, { reason, cancelledBy: session.name || "Admin Diagnova" });
+
+    const { ipAddress, userAgent } = getClientInfo(request.headers);
+    await recordAuditLog({
+      userId: session.userId,
+      action: "LEAD_CANCELLED",
+      entity: "Lead",
+      recordId: id,
+      oldValue: { status: result.previousStatus },
+      newValue: {
+        status: LEAD_STATUS.CANCELLED,
+        cancellationReason: reason,
+        accessEnded: result.accessEnded,
+      },
+      ipAddress,
+      userAgent,
+    });
+
+    return NextResponse.json<ApiResponse>(
+      {
+        success: true,
+        message: result.accessEnded
+          ? "Demo dibatalkan. Magic Link dicabut dan akses demo klien diakhiri."
+          : "Demo dibatalkan. Magic Link untuk permohonan ini telah dicabut.",
+        data: result.lead,
+      },
+      { status: 200 }
+    );
+  } catch (error) {
+    return workflowErrorResponse(error, "Gagal membatalkan demo.");
+  }
+}
+
+/**
  * Controller untuk memperbarui jadwal demo dan/atau status lead.
  * Hanya transisi manual yang sah yang diterima (lihat MANUAL_STATUS_TRANSITIONS).
  */
@@ -437,67 +499,43 @@ export async function getLeadHistoryController(id: string): Promise<NextResponse
 }
 
 /**
- * Controller untuk mengekspor data leads ke format CSV
+ * Controller untuk mengekspor semua permohonan demo ke berkas Excel (.xlsx) yang rapi.
  */
-export async function exportLeadsCsvController(): Promise<NextResponse> {
+export async function exportLeadsXlsxController(request: NextRequest): Promise<NextResponse> {
   try {
     const guard = await requireAdmin();
     if (!guard.ok) return guard.response;
-    const { leads } = await getLeadsWithPagination({ limit: 1000 });
 
-    // Escape CSV + cegah formula injection (=, +, -, @, tab, CR) saat dibuka di Excel/Sheets
-    const escapeCsv = (str: string | undefined | null) => {
-      if (!str) return '""';
-      const neutralized = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
-      const escaped = neutralized.replace(/"/g, '""');
-      return `"${escaped}"`;
-    };
+    // getLeadsWithPagination membatasi 100 per halaman: ambil semua halaman (maks. 5.000 baris).
+    const leads: DemoRequestRecord[] = [];
+    for (let page = 1; page <= 50; page++) {
+      const batch = await getLeadsWithPagination({ page, limit: 100 });
+      leads.push(...batch.leads);
+      if (leads.length >= batch.total || batch.leads.length === 0) break;
+    }
 
-    const headers = [
-      "ID",
-      "Tanggal Masuk",
-      "Nama Lengkap",
-      "Institusi / RS",
-      "Jabatan",
-      "Email",
-      "No. Telepon / WA",
-      "Jenis Institusi",
-      "Status CRM",
-      "Status Approval",
-      "Jadwal Diajukan",
-      "Jadwal Dikonfirmasi",
-      "Voucher Demo",
-      "Catatan Kebutuhan",
-    ];
+    const now = new Date();
+    const buffer = await buildLeadsWorkbook(leads, now);
+    const { ipAddress, userAgent } = getClientInfo(request.headers);
+    await recordAuditLog({
+      userId: guard.session.userId,
+      action: "LEADS_EXPORTED",
+      entity: "Lead",
+      newValue: { format: "xlsx", rows: leads.length },
+      ipAddress,
+      userAgent,
+    });
 
-    const rows = leads.map((l) => [
-      escapeCsv(l.id),
-      escapeCsv(new Date(l.createdAt).toLocaleString("id-ID")),
-      escapeCsv(l.name),
-      escapeCsv(l.institution),
-      escapeCsv(l.jobTitle),
-      escapeCsv(l.email),
-      escapeCsv(l.phone),
-      escapeCsv(l.institutionType),
-      escapeCsv(STATUS_LABELS[l.status] || String(l.status)),
-      escapeCsv(l.approvalStatus),
-      escapeCsv(l.requestedDemoDate ? new Date(l.requestedDemoDate).toLocaleString("id-ID") : "-"),
-      escapeCsv(l.confirmedDemoDate ? new Date(l.confirmedDemoDate).toLocaleString("id-ID") : "-"),
-      escapeCsv(l.voucherCode ? `${l.voucherCode} (Berlaku s/d ${l.voucherExpiry ? new Date(l.voucherExpiry).toLocaleDateString("id-ID") : "-"})` : "-"),
-      escapeCsv(l.notes),
-    ]);
-
-    const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\r\n");
-
-    return new NextResponse(csvContent, {
+    return new NextResponse(new Uint8Array(buffer), {
       status: 200,
       headers: {
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="diagnova_leads_${new Date().toISOString().slice(0, 10)}.csv"`,
+        "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Content-Disposition": `attachment; filename="${leadsWorkbookFilename(now)}"`,
+        "Cache-Control": "no-store",
       },
     });
   } catch (error) {
-    console.error("exportLeadsCsvController error:", error);
-    return new NextResponse("Error generating CSV", { status: 500 });
+    console.error("exportLeadsXlsxController error:", error);
+    return new NextResponse("Gagal membuat berkas Excel.", { status: 500 });
   }
 }

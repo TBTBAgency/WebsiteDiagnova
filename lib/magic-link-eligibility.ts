@@ -9,6 +9,7 @@ export type MagicLinkIneligibleCode =
   | "NO_DEMO_REQUEST"
   | "REQUEST_PENDING"
   | "REQUEST_REJECTED"
+  | "REQUEST_CANCELLED"
   | "DEMO_EXPIRED";
 
 export type MagicLinkEligibility =
@@ -19,7 +20,8 @@ interface EligibilityInput {
   roleName: string | null | undefined;
   status: number;
   demoExpiresAt: Date | null;
-  leads: { id: string; approvalStatus: "PENDING" | "APPROVED" | "REJECTED"; createdAt: Date }[];
+  /** status: status CRM lead (5 = Dibatalkan). Opsional untuk pemanggil lama. */
+  leads: { id: string; approvalStatus: "PENDING" | "APPROVED" | "REJECTED"; createdAt: Date; status?: number }[];
 }
 
 export function evaluateMagicLinkEligibility(u: EligibilityInput, now: Date = new Date()): MagicLinkEligibility {
@@ -38,9 +40,18 @@ export function evaluateMagicLinkEligibility(u: EligibilityInput, now: Date = ne
     };
   }
   const leads = [...u.leads].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-  const approved = leads.find((l) => l.approvalStatus === "APPROVED");
+  const approved = leads.find((l) => l.approvalStatus === "APPROVED" && l.status !== 5);
+  const live = leads.filter((l) => l.status !== 5);
+  if (!approved && live.every((l) => l.approvalStatus !== "PENDING") && leads.some((l) => l.status === 5)) {
+    return {
+      eligible: false,
+      code: "REQUEST_CANCELLED",
+      leadId: leads[0].id,
+      reason: "Demo untuk akun ini sudah dibatalkan. Klien perlu mengajukan permohonan demo baru.",
+    };
+  }
   if (!approved) {
-    const pending = leads.find((l) => l.approvalStatus === "PENDING");
+    const pending = live.find((l) => l.approvalStatus === "PENDING");
     return pending
       ? { eligible: false, code: "REQUEST_PENDING", leadId: pending.id, reason: "Permohonan demo belum disetujui. Setujui di menu Permohonan Demo." }
       : { eligible: false, code: "REQUEST_REJECTED", leadId: leads[0].id, reason: "Permohonan demo akun ini ditolak." };

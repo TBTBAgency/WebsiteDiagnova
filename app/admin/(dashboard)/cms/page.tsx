@@ -2454,6 +2454,44 @@ export default function AdminCmsUnifiedHubPage() {
                 </button>
               </div>
 
+              {/* Tampilkan / sembunyikan seluruh section Alur Kerja di homepage */}
+              {(() => {
+                const sectionOn = sectionForms["workflow"]?.isPublished !== false;
+                return (
+                  <div
+                    className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 ${
+                      sectionOn ? "border-emerald-200 bg-emerald-50/60" : "border-slate-200 bg-slate-50"
+                    }`}
+                  >
+                    <div>
+                      <p className="text-xs font-bold text-slate-900">
+                        {t("Section Alur Kerja di homepage", "Workflow section on homepage")}:{" "}
+                        <span className={sectionOn ? "text-emerald-700" : "text-slate-500"}>
+                          {sectionOn ? t("Aktif (tampil)", "Active (shown)") : t("Nonaktif (disembunyikan)", "Inactive (hidden)")}
+                        </span>
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {t("Perubahan berlaku setelah klik Simpan Alur Kerja.", "Changes apply after clicking Save Workflow.")}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={sectionOn}
+                      onClick={() => handleSectionFieldChange("workflow", "isPublished", !sectionOn)}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold border transition-colors ${
+                        sectionOn
+                          ? "bg-white border-slate-200 text-slate-700 hover:bg-slate-100"
+                          : "bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700"
+                      }`}
+                    >
+                      {sectionOn ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                      {sectionOn ? t("Nonaktifkan Section", "Deactivate Section") : t("Aktifkan Section", "Activate Section")}
+                    </button>
+                  </div>
+                );
+              })()}
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Badge Section ({editorLang})</label>
@@ -2490,11 +2528,53 @@ export default function AdminCmsUnifiedHubPage() {
               <div className="pt-2 border-t border-slate-100">
                 <h4 className="text-xs font-bold text-slate-900 mb-3">{t("Detail 4 Langkah Alur Kerja", "4 Workflow Step Details")}</h4>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {sectionForms["workflow"]?.extraContent?.steps?.map((step: any, idx: number) => (
-                    <div key={step.id || idx} className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3">
-                      <div className="flex items-center justify-between text-xs font-bold text-[#087BEE]">
-                        <span>{t("Langkah", "Step")} {step.number || idx + 1}</span>
-                        <span className="text-slate-400 font-mono text-[10px]">{step.id}</span>
+                  {sectionForms["workflow"]?.extraContent?.steps?.map((step: any, idx: number) => {
+                    const allSteps: any[] = sectionForms["workflow"].extraContent.steps;
+                    const stepOn = step.isActive !== false;
+                    const activeCount = allSteps.filter((s) => s.isActive !== false).length;
+                    const isLastActive = stepOn && activeCount <= 1;
+                    return (
+                    <div
+                      key={step.id || idx}
+                      className={`rounded-xl border p-4 space-y-3 transition-opacity ${
+                        stepOn ? "border-slate-200 bg-slate-50/50" : "border-dashed border-slate-300 bg-white opacity-70"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs font-bold text-[#087BEE]">
+                        <span className="flex items-center gap-2">
+                          {t("Langkah", "Step")} {step.number || idx + 1}
+                          <span
+                            className={`px-1.5 py-px rounded text-[10px] font-semibold border ${
+                              stepOn ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-slate-100 text-slate-500 border-slate-300"
+                            }`}
+                          >
+                            {stepOn ? t("Aktif", "Active") : t("Nonaktif", "Inactive")}
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={stepOn}
+                          disabled={isLastActive}
+                          title={
+                            isLastActive
+                              ? t("Minimal satu langkah harus aktif. Untuk menyembunyikan semuanya, nonaktifkan section.", "At least one step must stay active. To hide all, deactivate the section.")
+                              : undefined
+                          }
+                          onClick={() => {
+                            const newSteps = [...allSteps];
+                            newSteps[idx] = { ...newSteps[idx], isActive: !stepOn };
+                            handleExtraContentChange("workflow", "steps", newSteps);
+                          }}
+                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold border transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                            stepOn
+                              ? "bg-white border-slate-200 text-slate-600 hover:bg-slate-100"
+                              : "bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700"
+                          }`}
+                        >
+                          {stepOn ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                          {stepOn ? t("Nonaktifkan", "Deactivate") : t("Aktifkan", "Activate")}
+                        </button>
                       </div>
                       <div>
                         <label className="block text-[11px] font-semibold text-slate-600 mb-1">{t("Judul", "Title")} ({editorLang})</label>
@@ -2529,8 +2609,15 @@ export default function AdminCmsUnifiedHubPage() {
                         />
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
+                <p className="mt-3 text-[11px] text-slate-500">
+                  {t(
+                    "Langkah yang dinonaktifkan tidak tampil di homepage; nomor langkah lainnya otomatis diurutkan ulang. Klik Simpan Alur Kerja untuk menerapkan.",
+                    "Inactive steps are hidden on the homepage; remaining step numbers are renumbered automatically. Click Save Workflow to apply."
+                  )}
+                </p>
               </div>
             </div>
           )}

@@ -176,17 +176,35 @@ export function WorkflowSection({ initialData }: WorkflowSectionProps = {}) {
   const { language } = useLanguage();
   const baseSteps = language === "ID" ? workflowStepsID : workflowStepsEN;
 
-  const dynamicSteps: WorkflowStep[] | null = initialData?.section?.extraContent?.steps?.map((cmsStep: any, idx: number) => {
-    const fallback = baseSteps[idx] || baseSteps[0];
-    return {
-      ...fallback,
-      title: (language === "ID" ? cmsStep.titleId : cmsStep.titleEn) || fallback.title,
-      shortTitle: (language === "ID" ? cmsStep.shortTitleId : cmsStep.shortTitleEn) || fallback.shortTitle,
-      description: (language === "ID" ? cmsStep.descriptionId : cmsStep.descriptionEn) || fallback.description,
-    };
-  });
+  // Langkah yang dinonaktifkan admin (isActive === false) tidak ditampilkan (di halaman publik
+  // sudah dibuang di server). Isi & ikon mengikuti langkah aslinya (dicocokkan lewat id), sedangkan
+  // posisi kartu di DNA dan nomor langkah diurutkan ulang agar tidak ada slot kosong di tengah.
+  const cmsSteps: any[] | undefined = initialData?.section?.extraContent?.steps;
+  const dynamicSteps: WorkflowStep[] | null = Array.isArray(cmsSteps)
+    ? cmsSteps
+        .map((cmsStep: any, idx: number) => ({ cmsStep, idx }))
+        .filter(({ cmsStep }) => cmsStep && cmsStep.isActive !== false)
+        .map(({ cmsStep, idx }, i) => {
+          const content = baseSteps.find((b) => b.id === cmsStep.id) || baseSteps[idx] || baseSteps[0];
+          const slot = baseSteps[i] || content;
+          return {
+            ...content,
+            cardLeft: slot.cardLeft,
+            cardTop: slot.cardTop,
+            cardWidthPx: slot.cardWidthPx,
+            lineHeightPx: slot.lineHeightPx,
+            lineOffsetPx: slot.lineOffsetPx,
+            dnaPercentX: slot.dnaPercentX,
+            number: String(i + 1).padStart(2, "0"),
+            title: (language === "ID" ? cmsStep.titleId : cmsStep.titleEn) || content.title,
+            shortTitle: (language === "ID" ? cmsStep.shortTitleId : cmsStep.shortTitleEn) || content.shortTitle,
+            description: (language === "ID" ? cmsStep.descriptionId : cmsStep.descriptionEn) || content.description,
+          };
+        })
+    : null;
 
-  const workflowSteps: WorkflowStep[] = dynamicSteps && dynamicSteps.length > 0 ? dynamicSteps : baseSteps;
+  const workflowSteps: WorkflowStep[] =
+    dynamicSteps && (dynamicSteps.length > 0 || cmsSteps!.length > 0) ? dynamicSteps : baseSteps;
 
   const sectionBadge =
     (language === "ID" ? initialData?.section?.badgeId : initialData?.section?.badgeEn) ||

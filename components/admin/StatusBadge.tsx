@@ -62,6 +62,13 @@ const BADGE_MAP: Record<
     border: "border-emerald-200/60",
     dot: "bg-emerald-500",
   },
+  "5": {
+    label: { id: "Dibatalkan", en: "Cancelled" },
+    bg: "bg-slate-100",
+    text: "text-slate-600",
+    border: "border-slate-300",
+    dot: "bg-slate-400",
+  },
   lead_new: {
     label: { id: "Baru", en: "New" },
     bg: "bg-blue-50/80",

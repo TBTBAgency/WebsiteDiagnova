@@ -29,6 +29,7 @@ import {
   FileText,
   ShieldCheck,
   ShieldAlert,
+  Ban,
   Link as LinkIcon,
   ExternalLink,
 } from "lucide-react";
@@ -66,6 +67,7 @@ const historyActionLabels: Record<string, { id: string; en: string }> = {
   DEMO_ACCESS_EXTENDED: { id: "Akses demo diperpanjang", en: "Demo access extended" },
   LEAD_STATUS_CHANGED: { id: "Status pipeline berubah", en: "Pipeline status changed" },
   LEAD_COMPLETED: { id: "Demo dikonfirmasi selesai", en: "Demo confirmed completed" },
+  LEAD_CANCELLED: { id: "Demo dibatalkan admin", en: "Demo cancelled by admin" },
 };
 
 const formatDateTime = (value: string | null | undefined, locale: string) =>
@@ -99,6 +101,7 @@ interface LeadMetrics {
   contacted: number;
   scheduled: number;
   completed: number;
+  cancelled?: number;
 }
 
 const statusBadgeStyles: Record<
@@ -132,6 +135,13 @@ const statusBadgeStyles: Record<
     text: "text-emerald-700",
     border: "border-emerald-200",
     dot: "bg-emerald-500",
+  },
+  5: {
+    label: { id: "Dibatalkan", en: "Cancelled" },
+    bg: "bg-slate-100",
+    text: "text-slate-600",
+    border: "border-slate-300",
+    dot: "bg-slate-400",
   },
 };
 
@@ -219,6 +229,9 @@ export default function AdminLeadsPage() {
   const [rejectionReason, setRejectionReason] = useState("");
   const [isRejecting, setIsRejecting] = useState(false);
   const [showRejectForm, setShowRejectForm] = useState(false);
+  const [showCancelForm, setShowCancelForm] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [isCancelling, setIsCancelling] = useState(false);
   const [generatedMagicLink, setGeneratedMagicLink] = useState<string>("");
   const [copiedLink, setCopiedLink] = useState(false);
   const [extendDays, setExtendDays] = useState<number>(7);
@@ -335,6 +348,8 @@ export default function AdminLeadsPage() {
   }, [anyWaitingInList, fetchLeads]);
 
   const handleOpenDetail = (lead: DemoRequestRecord) => {
+    setShowCancelForm(false);
+    setCancelReason("");
     setLastLinkCheck(null);
     setSelectedLead(lead);
     setLeadHistory(null);
@@ -529,6 +544,47 @@ export default function AdminLeadsPage() {
     }
   };
 
+  /** Revisi klien: admin membatalkan demo (Magic Link & akses klien dicabut). */
+  const handleCancelDemo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedLead) return;
+    if (
+      !window.confirm(
+        t(
+          `Batalkan demo untuk ${selectedLead.name} (${selectedLead.institution})? Magic Link akan dicabut dan klien tidak bisa masuk lagi. Tindakan ini tidak bisa dibatalkan.`,
+          `Cancel the demo for ${selectedLead.name} (${selectedLead.institution})? The Magic Link will be revoked and the client can no longer sign in. This cannot be undone.`
+        )
+      )
+    )
+      return;
+    setIsCancelling(true);
+    setActionSuccessMessage("");
+    try {
+      const res = await fetch(`/api/admin/leads/${selectedLead.id}/cancel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cancellationReason: cancelReason.trim() }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.data) {
+        setSelectedLead(data.data);
+        setShowCancelForm(false);
+        setCancelReason("");
+        setGeneratedMagicLink("");
+        setActionSuccessMessage(data.message);
+        fetchLeads();
+        fetchHistory(selectedLead.id);
+      } else {
+        alert(data.message || t("Gagal membatalkan demo", "Failed to cancel demo"));
+      }
+    } catch (err) {
+      console.error("Error cancelling demo:", err);
+      alert(t("Terjadi kesalahan jaringan.", "A network error occurred."));
+    } finally {
+      setIsCancelling(false);
+    }
+  };
+
   /** Memperpanjang masa aktif akses demo klien. */
   const handleExtendAccess = async () => {
     if (!selectedLead) return;
@@ -678,7 +734,7 @@ export default function AdminLeadsPage() {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white transition-colors shadow-xs"
           >
             <Download className="h-3.5 w-3.5 text-white" />
-            <span>{t("Ekspor CSV", "Export CSV")}</span>
+            <span>{t("Ekspor Excel", "Export Excel")}</span>
           </a>
         </div>
       </div>
@@ -803,7 +859,7 @@ export default function AdminLeadsPage() {
             >
               {t("Semua", "All")}
             </button>
-            {([1, 2, 3, 4] as const).map((st) => (
+            {([1, 2, 3, 4, 5] as const).map((st) => (
               <button
                 key={st}
                 onClick={() => {
@@ -1246,8 +1302,32 @@ export default function AdminLeadsPage() {
                   </span>
                 </div>
 
+                {/* KONDISI 0: DEMO DIBATALKAN */}
+                {selectedLead.status === 5 && (
+                  <div className="p-3.5 bg-slate-100 border border-slate-300 rounded-xl space-y-1.5 text-xs">
+                    <div className="flex items-center gap-1.5 font-bold text-slate-800">
+                      <Ban className="h-4 w-4 text-slate-600" />
+                      <span>{t("Demo Telah Dibatalkan", "Demo Cancelled")}</span>
+                    </div>
+                    <p className="text-slate-600">
+                      {t("Dibatalkan oleh", "Cancelled by")} <strong>{selectedLead.cancelledBy || "Admin"}</strong>
+                      {selectedLead.cancelledAt ? ` · ${fmtDateTime(selectedLead.cancelledAt)}` : ""}
+                    </p>
+                    <p className="text-slate-600">
+                      {t("Alasan:", "Reason:")}{" "}
+                      <em>{selectedLead.cancellationReason ? `“${selectedLead.cancellationReason}”` : t("(tidak diisi)", "(not provided)")}</em>
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {t(
+                        "Magic Link sudah dicabut. Bila klien ingin demo lagi, minta klien mengajukan permohonan baru.",
+                        "The Magic Link has been revoked. If the client wants another demo, ask them to submit a new request."
+                      )}
+                    </p>
+                  </div>
+                )}
+
                 {/* KONDISI 1: PENDING (BELUM APPROVE) */}
-                {selectedLead.approvalStatus === "PENDING" && (
+                {selectedLead.status !== 5 && selectedLead.approvalStatus === "PENDING" && (
                   <div className="space-y-3 pt-1">
                     <p className="text-xs text-slate-600 leading-relaxed bg-amber-50/70 p-3 rounded-xl border border-amber-200/80">
                       {t(
@@ -1366,7 +1446,7 @@ export default function AdminLeadsPage() {
                 )}
 
                 {/* KONDISI 2: APPROVED (SUDAH DISETUJUI) */}
-                {selectedLead.approvalStatus === "APPROVED" && (
+                {selectedLead.status !== 5 && selectedLead.approvalStatus === "APPROVED" && (
                   <div className="space-y-3 pt-1">
                     <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-1 text-xs">
                       <div className="flex items-center justify-between font-semibold text-emerald-900">
@@ -1611,7 +1691,7 @@ export default function AdminLeadsPage() {
                 )}
 
                 {/* KONDISI 3: REJECTED (DITOLAK) */}
-                {selectedLead.approvalStatus === "REJECTED" && (
+                {selectedLead.status !== 5 && selectedLead.approvalStatus === "REJECTED" && (
                   <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl space-y-2 text-xs">
                     <div className="flex items-center gap-1.5 font-bold text-rose-800">
                       <ShieldAlert className="h-4 w-4 text-rose-600" />
@@ -1652,7 +1732,9 @@ export default function AdminLeadsPage() {
                     <li
                       key={st}
                       className={`py-2 px-3 rounded-xl text-xs font-semibold border text-center ${
-                        selectedLead.status === st
+                        selectedLead.status === 5
+                          ? "bg-white border-slate-200 text-slate-300"
+                          : selectedLead.status === st
                           ? `${statusBadgeStyles[st].bg} ${statusBadgeStyles[st].border} ${statusBadgeStyles[st].text} ring-2 ring-blue-500/30`
                           : selectedLead.status > st
                           ? "bg-white border-slate-200 text-slate-400 line-through"
@@ -1708,6 +1790,62 @@ export default function AdminLeadsPage() {
                 {selectedLead.status === 4 && (
                   <p className="text-[11px] text-emerald-700 font-semibold">{t("Demo telah dikonfirmasi selesai.", "Demo has been confirmed as completed.")}</p>
                 )}
+                {selectedLead.status === 5 && (
+                  <p className="text-[11px] text-slate-600 font-semibold flex items-center gap-1.5">
+                    <Ban className="h-3.5 w-3.5" />
+                    {t("Demo dibatalkan.", "Demo cancelled.")}
+                  </p>
+                )}
+
+                {/* Batalkan demo: tersedia selama demo belum selesai */}
+                {[1, 2, 3].includes(selectedLead.status) &&
+                  (!showCancelForm ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowCancelForm(true)}
+                      className="w-full py-2 px-4 rounded-xl bg-white border border-rose-200 hover:bg-rose-50 text-xs font-semibold text-rose-700 transition-colors flex items-center justify-center gap-1.5"
+                    >
+                      <Ban className="h-3.5 w-3.5" />
+                      {t("Batalkan Demo", "Cancel Demo")}
+                    </button>
+                  ) : (
+                    <form onSubmit={handleCancelDemo} className="p-3 rounded-xl bg-rose-50/60 border border-rose-200 space-y-2">
+                      <p className="text-[11px] text-rose-800 leading-relaxed">
+                        {t(
+                          "Membatalkan demo akan mencabut Magic Link dan mengakhiri akses demo klien. Status berubah menjadi Dibatalkan.",
+                          "Cancelling revokes the Magic Link and ends the client's demo access. Status becomes Cancelled."
+                        )}
+                      </p>
+                      <textarea
+                        value={cancelReason}
+                        onChange={(e) => setCancelReason(e.target.value)}
+                        maxLength={500}
+                        rows={2}
+                        placeholder={t("Alasan pembatalan (opsional), mis. klien minta dibatalkan", "Cancellation reason (optional)")}
+                        className="w-full rounded-lg border border-rose-200 bg-white p-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-200"
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowCancelForm(false);
+                            setCancelReason("");
+                          }}
+                          disabled={isCancelling}
+                          className="flex-1 py-1.5 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
+                        >
+                          {t("Kembali", "Back")}
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={isCancelling}
+                          className="flex-1 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-[11px] font-semibold text-white disabled:opacity-50"
+                        >
+                          {isCancelling ? t("Membatalkan...", "Cancelling...") : t("Ya, Batalkan Demo", "Yes, Cancel Demo")}
+                        </button>
+                      </div>
+                    </form>
+                  ))}
               </div>
 
               {/* SECTION 4: RIWAYAT AKSES & AKTIVITAS */}
