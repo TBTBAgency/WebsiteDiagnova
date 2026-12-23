@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import type { CmsPageHero } from "@/lib/cms-hero";
 import { isSafeCmsUrl } from "@/lib/cms-layout";
 import { linksToAdminArea } from "@/lib/admin-route";
+import { sanitizeInfraCards, sanitizeWorkflowSteps } from "@/lib/cms-homepage-lists";
 
 /** Error domain CMS Homepage (pesan aman untuk admin). */
 export class CmsHubError extends Error {
@@ -151,7 +152,17 @@ export async function getCmsHomepageContent(options: { publicOnly?: boolean } = 
           : workSec ?? null,
     },
     infrastructure: {
-      section: infraSec ?? null,
+      // publicOnly: kartu infrastruktur yang dinonaktifkan admin tidak ikut dikirim ke browser.
+      section:
+        infraSec && options.publicOnly && Array.isArray((infraSec.extraContent as any)?.cards)
+          ? {
+              ...infraSec,
+              extraContent: {
+                ...(infraSec.extraContent as any),
+                cards: (infraSec.extraContent as any).cards.filter((c: any) => c && c.isActive !== false),
+              },
+            }
+          : infraSec ?? null,
     },
     testimonials: {
       section: testiSec ?? null,
@@ -196,6 +207,22 @@ export async function updateCmsSection(
 
   // extraContent digabung (merge), bukan diganti: daftar item yang punya operasi simpan/hapus sendiri
   // (slide, mitra, komparasi, testimoni) tidak boleh ditimpa oleh salinan form yang mungkin usang.
+  // Daftar langkah Alur Kerja & kartu Infrastruktur: divalidasi (jumlah, ikon, panjang teks,
+  // minimal satu aktif) karena dapat ditambah/dihapus/diurutkan admin.
+  const extraIn = data.extraContent;
+  if (extraIn && typeof extraIn === "object") {
+    if (sectionKey === "workflow" && "steps" in extraIn) {
+      const res = sanitizeWorkflowSteps(extraIn.steps);
+      if (!res.ok) throw new CmsHubError(res.error, 400);
+      data = { ...data, extraContent: { ...extraIn, steps: res.value } };
+    }
+    if (sectionKey === "infrastructure" && "cards" in extraIn) {
+      const res = sanitizeInfraCards(extraIn.cards);
+      if (!res.ok) throw new CmsHubError(res.error, 400);
+      data = { ...data, extraContent: { ...extraIn, cards: res.value } };
+    }
+  }
+
   let mergedExtra: Prisma.InputJsonValue | undefined;
   if (data.extraContent && typeof data.extraContent === "object") {
     const protectedKeys = PROTECTED_ITEM_LISTS[sectionKey] || [];

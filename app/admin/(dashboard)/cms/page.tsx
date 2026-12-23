@@ -42,6 +42,15 @@ import ImageUploader, { UploadedFileItem } from "@/components/admin/ImageUploade
 import { CMS_PAGES } from "@/lib/cms-layout";
 import { PAGE_CONTENT, type InnerPageKey } from "@/lib/cms-content";
 import { InnerPageContentManager } from "@/components/admin/InnerPageContentManager";
+import { HomepageListEditor } from "@/components/admin/HomepageListEditor";
+import {
+  INFRA_DEFAULT_ICONS,
+  INFRA_ICON_OPTIONS,
+  INFRA_MAX_CARDS,
+  WORKFLOW_DEFAULT_ICONS,
+  WORKFLOW_ICON_OPTIONS,
+  WORKFLOW_MAX_STEPS,
+} from "@/lib/cms-homepage-lists";
 import { useAdminLang } from "@/components/admin/AdminLanguage";
 
 type CmsMainTab =
@@ -2452,7 +2461,7 @@ export default function AdminCmsUnifiedHubPage() {
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-5">
               <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">{t("Alur Kerja Laboratorium (4 Tahapan)", "Laboratory Workflow (4 Stages)")}</h3>
+                  <h3 className="text-sm font-bold text-slate-900">{t("Alur Kerja Laboratorium", "Laboratory Workflow")}</h3>
                   <p className="text-xs text-slate-500">{t("Penerimaan sampel, verifikasi otomatis, delta check, hingga rilis hasil.", "Sample intake, automatic verification, delta check, through to result release.")}</p>
                 </div>
                 <button
@@ -2538,96 +2547,26 @@ export default function AdminCmsUnifiedHubPage() {
               </div>
 
               <div className="pt-2 border-t border-slate-100">
-                <h4 className="text-xs font-bold text-slate-900 mb-3">{t("Detail 4 Langkah Alur Kerja", "4 Workflow Step Details")}</h4>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {sectionForms["workflow"]?.extraContent?.steps?.map((step: any, idx: number) => {
-                    const allSteps: any[] = sectionForms["workflow"].extraContent.steps;
-                    const stepOn = step.isActive !== false;
-                    const activeCount = allSteps.filter((s) => s.isActive !== false).length;
-                    const isLastActive = stepOn && activeCount <= 1;
-                    return (
-                    <div
-                      key={step.id || idx}
-                      className={`rounded-xl border p-4 space-y-3 transition-opacity ${
-                        stepOn ? "border-slate-200 bg-slate-50/50" : "border-dashed border-slate-300 bg-white opacity-70"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2 text-xs font-bold text-[#087BEE]">
-                        <span className="flex items-center gap-2">
-                          {t("Langkah", "Step")} {step.number || idx + 1}
-                          <span
-                            className={`px-1.5 py-px rounded text-[10px] font-semibold border ${
-                              stepOn ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-slate-100 text-slate-500 border-slate-300"
-                            }`}
-                          >
-                            {stepOn ? t("Aktif", "Active") : t("Nonaktif", "Inactive")}
-                          </span>
-                        </span>
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={stepOn}
-                          disabled={isLastActive}
-                          title={
-                            isLastActive
-                              ? t("Minimal satu langkah harus aktif. Untuk menyembunyikan semuanya, nonaktifkan section.", "At least one step must stay active. To hide all, deactivate the section.")
-                              : undefined
-                          }
-                          onClick={() => {
-                            const newSteps = [...allSteps];
-                            newSteps[idx] = { ...newSteps[idx], isActive: !stepOn };
-                            handleExtraContentChange("workflow", "steps", newSteps);
-                          }}
-                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold border transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
-                            stepOn
-                              ? "bg-white border-slate-200 text-slate-600 hover:bg-slate-100"
-                              : "bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700"
-                          }`}
-                        >
-                          {stepOn ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-                          {stepOn ? t("Nonaktifkan", "Deactivate") : t("Aktifkan", "Activate")}
-                        </button>
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">{t("Judul", "Title")} ({editorLang})</label>
-                        <input
-                          type="text"
-                          value={editorLang === "ID" ? step.titleId : step.titleEn}
-                          onChange={(e) => {
-                            const newSteps = [...sectionForms["workflow"].extraContent.steps];
-                            newSteps[idx] = {
-                              ...newSteps[idx],
-                              [editorLang === "ID" ? "titleId" : "titleEn"]: e.target.value,
-                            };
-                            handleExtraContentChange("workflow", "steps", newSteps);
-                          }}
-                          className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs bg-white text-slate-800"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">{t("Deskripsi", "Description")} ({editorLang})</label>
-                        <textarea
-                          rows={2}
-                          value={editorLang === "ID" ? step.descriptionId : step.descriptionEn}
-                          onChange={(e) => {
-                            const newSteps = [...sectionForms["workflow"].extraContent.steps];
-                            newSteps[idx] = {
-                              ...newSteps[idx],
-                              [editorLang === "ID" ? "descriptionId" : "descriptionEn"]: e.target.value,
-                            };
-                            handleExtraContentChange("workflow", "steps", newSteps);
-                          }}
-                          className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs bg-white text-slate-800"
-                        />
-                      </div>
-                    </div>
-                    );
-                  })}
-                </div>
+                <h4 className="text-xs font-bold text-slate-900 mb-3">
+                  {t("Langkah Alur Kerja", "Workflow Steps")}{" "}
+                  <span className="font-normal text-slate-500">({t(`maks. ${WORKFLOW_MAX_STEPS}`, `max. ${WORKFLOW_MAX_STEPS}`)})</span>
+                </h4>
+                <HomepageListEditor
+                  testId="workflow-steps"
+                  items={sectionForms["workflow"]?.extraContent?.steps || []}
+                  onChange={(steps) => handleExtraContentChange("workflow", "steps", steps)}
+                  editorLang={editorLang}
+                  iconOptions={WORKFLOW_ICON_OPTIONS}
+                  defaultIcons={WORKFLOW_DEFAULT_ICONS}
+                  builtinIds={Object.keys(WORKFLOW_DEFAULT_ICONS)}
+                  max={WORKFLOW_MAX_STEPS}
+                  noun={{ id: "Langkah", en: "Step" }}
+                  idPrefix="step"
+                />
                 <p className="mt-3 text-[11px] text-slate-500">
                   {t(
-                    "Langkah yang dinonaktifkan tidak tampil di homepage; nomor langkah lainnya otomatis diurutkan ulang. Klik Simpan Alur Kerja untuk menerapkan.",
-                    "Inactive steps are hidden on the homepage; remaining step numbers are renumbered automatically. Click Save Workflow to apply."
+                    "Urutan kartu di homepage mengikuti urutan di atas. Langkah nonaktif tidak tampil dan nomor langkah otomatis diurutkan ulang. Posisi kartu di gambar DNA menyesuaikan jumlah langkah. Klik Simpan Alur Kerja untuk menerapkan.",
+                    "Card order on the homepage follows the order above. Inactive steps are hidden and step numbers are renumbered automatically. Card positions on the DNA image adapt to the number of steps. Click Save Workflow to apply."
                   )}
                 </p>
               </div>
@@ -2687,48 +2626,28 @@ export default function AdminCmsUnifiedHubPage() {
               </div>
 
               <div className="pt-2 border-t border-slate-100">
-                <h4 className="text-xs font-bold text-slate-900 mb-3">{t("3 Kartu Fitur", "3 Feature Cards")}</h4>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {sectionForms["infrastructure"]?.extraContent?.cards?.map((card: any, idx: number) => (
-                    <div key={card.id || idx} className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#087BEE]">
-                        {t("Kartu", "Card")} #{idx + 1}: {card.id}
-                      </span>
-                      <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">{t("Judul", "Title")} ({editorLang})</label>
-                        <input
-                          type="text"
-                          value={editorLang === "ID" ? card.titleId : card.titleEn}
-                          onChange={(e) => {
-                            const newCards = [...sectionForms["infrastructure"].extraContent.cards];
-                            newCards[idx] = {
-                              ...newCards[idx],
-                              [editorLang === "ID" ? "titleId" : "titleEn"]: e.target.value,
-                            };
-                            handleExtraContentChange("infrastructure", "cards", newCards);
-                          }}
-                          className="w-full rounded-lg border border-slate-200 px-2.5 py-1 text-xs bg-white text-slate-800"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">{t("Deskripsi", "Description")} ({editorLang})</label>
-                        <textarea
-                          rows={3}
-                          value={editorLang === "ID" ? card.descriptionId : card.descriptionEn}
-                          onChange={(e) => {
-                            const newCards = [...sectionForms["infrastructure"].extraContent.cards];
-                            newCards[idx] = {
-                              ...newCards[idx],
-                              [editorLang === "ID" ? "descriptionId" : "descriptionEn"]: e.target.value,
-                            };
-                            handleExtraContentChange("infrastructure", "cards", newCards);
-                          }}
-                          className="w-full rounded-lg border border-slate-200 px-2.5 py-1 text-xs bg-white text-slate-800"
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <h4 className="text-xs font-bold text-slate-900 mb-3">
+                  {t("Kartu Fitur", "Feature Cards")}{" "}
+                  <span className="font-normal text-slate-500">({t(`maks. ${INFRA_MAX_CARDS}`, `max. ${INFRA_MAX_CARDS}`)})</span>
+                </h4>
+                <HomepageListEditor
+                  testId="infra-cards"
+                  items={sectionForms["infrastructure"]?.extraContent?.cards || []}
+                  onChange={(cards) => handleExtraContentChange("infrastructure", "cards", cards)}
+                  editorLang={editorLang}
+                  iconOptions={INFRA_ICON_OPTIONS}
+                  defaultIcons={INFRA_DEFAULT_ICONS}
+                  builtinIds={Object.keys(INFRA_DEFAULT_ICONS)}
+                  max={INFRA_MAX_CARDS}
+                  noun={{ id: "Kartu", en: "Card" }}
+                  idPrefix="card"
+                />
+                <p className="mt-3 text-[11px] text-slate-500">
+                  {t(
+                    "Kartu tampil di homepage sesuai urutan di atas; kartu nonaktif disembunyikan. Klik Simpan Infrastruktur untuk menerapkan.",
+                    "Cards appear on the homepage in the order above; inactive cards are hidden. Click Save Infrastructure to apply."
+                  )}
+                </p>
               </div>
             </div>
           )}
