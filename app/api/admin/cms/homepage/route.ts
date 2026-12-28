@@ -14,6 +14,8 @@ import {
   saveCmsNavigationMenu,
   deleteCmsNavigationMenu,
   reorderCmsNavigationMenu,
+  reorderHomepageList,
+  isHomepageListType,
   withCmsHubWriteLock,
   CmsHubError,
 } from "@/lib/models/cms.model";
@@ -90,6 +92,17 @@ export async function PUT(request: NextRequest) {
     }
     if (!data || typeof data !== "object") {
       return NextResponse.json<ApiResponse>({ success: false, message: "Parameter 'data' wajib disertakan." }, { status: 400 });
+    }
+
+    // Urutkan naik/turun untuk slide hero, logo mitra, testimoni, dan poin perbandingan.
+    if (action === "reorder" && isHomepageListType(type)) {
+      const result = await withCmsHubWriteLock(() => reorderHomepageList(type, data.orderedIds, session.userId));
+      try {
+        revalidatePath("/");
+      } catch (e) {
+        console.warn("revalidatePath warning:", e);
+      }
+      return NextResponse.json<ApiResponse>({ success: true, message: "Urutan disimpan.", data: result });
     }
 
     const handlers: Record<string, () => Promise<any>> = {

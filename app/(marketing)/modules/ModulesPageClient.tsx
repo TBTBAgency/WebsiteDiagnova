@@ -44,6 +44,7 @@ import { resolveCmsHero, heroCta, heroMetrics, HERO_DEFAULTS } from "@/lib/cms-h
 import type { InnerPageCmsProps } from "@/lib/cms-layout";
 import { CmsSectionList, CmsSlot, makeSectionText } from "@/components/cms/CmsSectionList";
 import { CTABanner } from "@/components/sections/CTABanner";
+import { useLinkVisible } from "@/components/providers/HiddenPathsProvider";
 
 type PageLang = "ID" | "EN";
 
@@ -428,6 +429,7 @@ const BAR_COLS: Record<number, string> = {
 };
 
 export default function ModulesPageClient({ cmsHero, layout, cta, content }: InnerPageCmsProps) {
+  const linkVisible = useLinkVisible();
   const { language } = useLanguage();
   const st = makeSectionText(layout, language);
   const c = makeContentReader(content, language);
@@ -1144,6 +1146,7 @@ export default function ModulesPageClient({ cmsHero, layout, cta, content }: Inn
                   : "Even with department-specific workflows, all clinical data converges into Diagnova's unified clinical registry. Physicians review routine hematology, blood bank logs, and pathology reports in one seamless patient timeline.")}
               </p>
               <div className="pt-2">
+                {linkVisible(c.value("architecture", "linkUrl")) && (
                 <Link
                   href={c.value("architecture", "linkUrl")}
                   className="inline-flex items-center gap-2 text-sm font-semibold text-[#2466CB] hover:text-[#1E5299] transition-colors"
@@ -1151,6 +1154,7 @@ export default function ModulesPageClient({ cmsHero, layout, cta, content }: Inn
                   <span>{c.text("architecture", "linkLabel")}</span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
+                )}
               </div>
             </div>
 
@@ -1212,12 +1216,14 @@ export default function ModulesPageClient({ cmsHero, layout, cta, content }: Inn
                     <span className="relative z-10">{c.text("scalability", "primaryLabel")}</span>
                     <ArrowRight className="relative z-10 h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
                   </Link>
+                  {linkVisible(c.value("scalability", "secondaryUrl")) && (
                   <Link
                     href={c.value("scalability", "secondaryUrl")}
                     className="inline-flex items-center justify-center gap-2 rounded-full bg-white hover:bg-slate-50 border border-slate-200 px-6 py-3 text-sm font-semibold text-slate-700 transition-colors shadow-xs"
                   >
                     <span>{c.text("scalability", "secondaryLabel")}</span>
                   </Link>
+                  )}
                 </div>
               </div>
 

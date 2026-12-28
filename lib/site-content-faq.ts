@@ -54,7 +54,7 @@ export function resolveFaq(row: { badgeId?: string | null; badgeEn?: string | nu
     supportCtaEn: str(r.supportCtaEn, d.supportCtaEn),
     supportCtaUrl: str(r.supportCtaUrl, d.supportCtaUrl) || d.supportCtaUrl,
     categories: Array.isArray(r.categories)
-      ? arr(r.categories).map((c, i) => ({ id: str(c.id, `cat-${i}`), labelId: str(c.labelId), labelEn: str(c.labelEn) }))
+      ? arr(r.categories).map((c, i) => ({ id: str(c.id, `cat-${i}`), labelId: str(c.labelId), labelEn: str(c.labelEn), isActive: bool(c.isActive, true) }))
       : d.categories,
     items: Array.isArray(r.items)
       ? arr(r.items).map((it, i) => ({

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import { isHiddenHref } from "@/lib/cms-layout";
 import Link from "next/link";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
@@ -100,9 +101,11 @@ export interface HeroProps {
     section?: any;
     slides?: any[];
   } | null;
+  /** Path halaman yang dinonaktifkan admin: tombol slide yang menuju ke sana disembunyikan. */
+  hiddenPaths?: string[];
 }
 
-export function Hero({ initialData }: HeroProps = {}) {
+export function Hero({ initialData, hiddenPaths = [] }: HeroProps = {}) {
   const { language } = useLanguage();
 
   const dynamicSlides =
@@ -265,6 +268,7 @@ export function Hero({ initialData }: HeroProps = {}) {
 
           {/* CTA Buttons — Full-width stacked on mobile, inline on sm+ */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-5 w-full sm:w-auto">
+            {!isHiddenHref((slides[currentSlide] as any)?.ctaPrimaryUrl || "/request-demo", hiddenPaths) && (
             <Link
               href={(slides[currentSlide] as any)?.ctaPrimaryUrl || "/request-demo"}
               prefetch={true}
@@ -276,7 +280,9 @@ export function Hero({ initialData }: HeroProps = {}) {
               <ArrowRight className="relative z-10 h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
               <span className="absolute inset-0 bg-gradient-to-r from-transparent via-blue-100/40 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-in-out pointer-events-none" />
             </Link>
+            )}
 
+            {!isHiddenHref((slides[currentSlide] as any)?.ctaSecondaryUrl || "/modules", hiddenPaths) && (
             <Link
               href={(slides[currentSlide] as any)?.ctaSecondaryUrl || "/modules"}
               prefetch={true}
@@ -284,6 +290,7 @@ export function Hero({ initialData }: HeroProps = {}) {
             >
               {(slides[currentSlide] as any)?.ctaSecondaryText || (language === "ID" ? "Jelajahi Modul" : "Explore Modules")}
             </Link>
+            )}
           </div>
 
           {/* Thin Sleek Progress Bars under Text */}

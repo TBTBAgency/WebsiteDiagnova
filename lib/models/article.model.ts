@@ -218,6 +218,33 @@ export async function deleteArticle(id: string): Promise<ArticleRecord> {
   return toRecord(current);
 }
 
+/**
+ * Simpan urutan tampil seluruh artikel (tombol naik/turun di admin): orderedIds harus berisi
+ * SEMUA artikel; sortOrder ditulis ulang 1..n dalam satu transaksi.
+ */
+export async function reorderArticles(orderedIds: unknown): Promise<void> {
+  if (!Array.isArray(orderedIds) || orderedIds.some((x) => typeof x !== "string")) {
+    throw new ArticleError("Urutan artikel tidak valid.", 400);
+  }
+  const ids = orderedIds as string[];
+  const existing = await db.article.findMany({ select: { id: true } });
+  if (ids.length !== existing.length || new Set(ids).size !== ids.length || !existing.every((a) => ids.includes(a.id))) {
+    throw new ArticleError("Daftar artikel sudah berubah. Muat ulang lalu ulangi.", 409);
+  }
+  await db.$transaction(ids.map((id, i) => db.article.update({ where: { id }, data: { sortOrder: i + 1 } })));
+}
+
+/** Terbitkan / jadikan draft tanpa membuka editor. Tanggal terbit pertama dipertahankan. */
+export async function setArticlePublished(id: string, isPublished: boolean, updatedBy?: string): Promise<ArticleRecord> {
+  const current = await db.article.findUnique({ where: { id } });
+  if (!current) throw new ArticleError("Artikel tidak ditemukan.", 404);
+  const row = await db.article.update({
+    where: { id },
+    data: { isPublished, publishedAt: isPublished ? current.publishedAt ?? new Date() : current.publishedAt, updatedBy: updatedBy ?? null },
+  });
+  return toRecord(row);
+}
+
 /** Pesan pertama dari error validasi zod, untuk ditampilkan ke admin. */
 export function firstZodMessage(error: z.ZodError): string {
   return error.issues[0]?.message || "Data artikel tidak valid.";

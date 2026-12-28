@@ -13,6 +13,7 @@ import { CmsSectionList, CmsSlot } from "@/components/cms/CmsSectionList";
 import { getCmsHomepageContent } from "@/lib/models/cms.model";
 import { getPageLayout } from "@/lib/models/cms-layout.model";
 import { getFaqContent } from "@/lib/models/site-content.model";
+import { getDisabledPagePaths } from "@/lib/models/page-settings.model";
 
 export const metadata: Metadata = {
   title: "Diagnova — AI-Powered Laboratory Intelligence Platform",
@@ -47,6 +48,7 @@ export default async function HomePage() {
       .map(([key]) => key)
   );
   const faq = await getFaqContent();
+  const hiddenPaths = await getDisabledPagePaths();
   const layout = (await getPageLayout("home")).map((s) =>
     unpublished.has(s.key) ? { ...s, isActive: false } : s
   );
@@ -54,7 +56,7 @@ export default async function HomePage() {
   return (
     <CmsSectionList layout={layout}>
       <CmsSlot id="hero">
-        <Hero initialData={cmsData?.hero} />
+        <Hero initialData={cmsData?.hero} hiddenPaths={hiddenPaths} />
       </CmsSlot>
       <CmsSlot id="trusted_by">
         <TrustedByBar initialData={cmsData?.trustedBy} />

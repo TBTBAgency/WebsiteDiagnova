@@ -31,7 +31,7 @@ export function FAQSection({ content: cms }: FAQSectionProps = {}) {
     supportCtaUrl: source.supportCtaUrl || "/request-demo",
     // Kategori tanpa FAQ aktif tidak ditampilkan.
     categories: source.categories
-      .filter((c) => items.some((i) => i.category === c.id))
+      .filter((c) => c.isActive !== false && items.some((i) => i.category === c.id))
       .map((c) => ({ id: c.id, label: t(c.labelId, c.labelEn) })),
     items,
   };

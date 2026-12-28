@@ -231,6 +231,7 @@ export default function AdminLeadsPage() {
   const [showRejectForm, setShowRejectForm] = useState(false);
   const [showCancelForm, setShowCancelForm] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
+  const [cancelError, setCancelError] = useState("");
   const [isCancelling, setIsCancelling] = useState(false);
   const [generatedMagicLink, setGeneratedMagicLink] = useState<string>("");
   const [copiedLink, setCopiedLink] = useState(false);
@@ -548,16 +549,9 @@ export default function AdminLeadsPage() {
   const handleCancelDemo = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedLead) return;
-    if (
-      !window.confirm(
-        t(
-          `Batalkan demo untuk ${selectedLead.name} (${selectedLead.institution})? Magic Link akan dicabut dan klien tidak bisa masuk lagi. Tindakan ini tidak bisa dibatalkan.`,
-          `Cancel the demo for ${selectedLead.name} (${selectedLead.institution})? The Magic Link will be revoked and the client can no longer sign in. This cannot be undone.`
-        )
-      )
-    )
-      return;
+    // Konfirmasi cukup lewat panel "Ya, Batalkan Demo" (tanpa pop-up bawaan browser).
     setIsCancelling(true);
+    setCancelError("");
     setActionSuccessMessage("");
     try {
       const res = await fetch(`/api/admin/leads/${selectedLead.id}/cancel`, {
@@ -575,11 +569,11 @@ export default function AdminLeadsPage() {
         fetchLeads();
         fetchHistory(selectedLead.id);
       } else {
-        alert(data.message || t("Gagal membatalkan demo", "Failed to cancel demo"));
+        setCancelError(data.message || t("Gagal membatalkan demo.", "Failed to cancel demo."));
       }
     } catch (err) {
       console.error("Error cancelling demo:", err);
-      alert(t("Terjadi kesalahan jaringan.", "A network error occurred."));
+      setCancelError(t("Terjadi kesalahan jaringan. Coba lagi.", "A network error occurred. Please try again."));
     } finally {
       setIsCancelling(false);
     }
@@ -1802,7 +1796,10 @@ export default function AdminLeadsPage() {
                   (!showCancelForm ? (
                     <button
                       type="button"
-                      onClick={() => setShowCancelForm(true)}
+                      onClick={() => {
+                        setCancelError("");
+                        setShowCancelForm(true);
+                      }}
                       className="w-full py-2 px-4 rounded-xl bg-white border border-rose-200 hover:bg-rose-50 text-xs font-semibold text-rose-700 transition-colors flex items-center justify-center gap-1.5"
                     >
                       <Ban className="h-3.5 w-3.5" />
@@ -1810,10 +1807,14 @@ export default function AdminLeadsPage() {
                     </button>
                   ) : (
                     <form onSubmit={handleCancelDemo} className="p-3 rounded-xl bg-rose-50/60 border border-rose-200 space-y-2">
+                      <p className="text-xs font-bold text-rose-900 flex items-center gap-1.5">
+                        <Ban className="h-3.5 w-3.5" />
+                        {t("Batalkan demo ini?", "Cancel this demo?")}
+                      </p>
                       <p className="text-[11px] text-rose-800 leading-relaxed">
                         {t(
-                          "Membatalkan demo akan mencabut Magic Link dan mengakhiri akses demo klien. Status berubah menjadi Dibatalkan.",
-                          "Cancelling revokes the Magic Link and ends the client's demo access. Status becomes Cancelled."
+                          `Demo untuk ${selectedLead.name} (${selectedLead.institution}) akan dibatalkan. Magic Link dicabut, klien tidak bisa masuk lagi, dan status berubah menjadi Dibatalkan. Tindakan ini tidak bisa diurungkan.`,
+                          `The demo for ${selectedLead.name} (${selectedLead.institution}) will be cancelled. The Magic Link is revoked, the client can no longer sign in, and the status becomes Cancelled. This cannot be undone.`
                         )}
                       </p>
                       <textarea
@@ -1824,12 +1825,18 @@ export default function AdminLeadsPage() {
                         placeholder={t("Alasan pembatalan (opsional), mis. klien minta dibatalkan", "Cancellation reason (optional)")}
                         className="w-full rounded-lg border border-rose-200 bg-white p-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-200"
                       />
+                      {cancelError && (
+                        <p role="alert" className="text-[11px] font-semibold text-rose-700">
+                          {cancelError}
+                        </p>
+                      )}
                       <div className="flex gap-2">
                         <button
                           type="button"
                           onClick={() => {
                             setShowCancelForm(false);
                             setCancelReason("");
+                            setCancelError("");
                           }}
                           disabled={isCancelling}
                           className="flex-1 py-1.5 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"

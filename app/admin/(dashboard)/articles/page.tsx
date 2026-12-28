@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useAdminLang } from "@/components/admin/AdminLanguage";
 import { ImageUploader } from "@/components/admin/ImageUploader";
+import { ListItemControls } from "@/components/admin/ListItemControls";
 import { ArticleContent } from "@/components/article/ArticleContent";
 import type { ArticleRecord } from "@/lib/models/article.model";
 
@@ -74,6 +75,7 @@ export default function AdminArticlesPage() {
 
   const [toDelete, setToDelete] = useState<ArticleRecord | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isUpdatingList, setIsUpdatingList] = useState(false);
 
   const fetchArticles = useCallback(async () => {
     setIsLoading(true);
@@ -94,6 +96,52 @@ export default function AdminArticlesPage() {
     // Muat sekali saat halaman dibuka.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /** Naik/turunkan artikel: urutan seluruh daftar disimpan (1 = paling atas di website). */
+  const moveArticle = async (index: number, dir: -1 | 1) => {
+    const target = index + dir;
+    if (target < 0 || target >= articles.length) return;
+    const ids = articles.map((a) => a.id);
+    [ids[index], ids[target]] = [ids[target], ids[index]];
+    setIsUpdatingList(true);
+    setErrorMessage("");
+    try {
+      const res = await fetch("/api/admin/articles/reorder", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderedIds: ids }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) setSuccessMessage(t("Urutan artikel disimpan.", "Article order saved."));
+      else setErrorMessage(json.message || t("Gagal menyimpan urutan.", "Failed to save order."));
+    } catch {
+      setErrorMessage(t("Gagal menyimpan urutan.", "Failed to save order."));
+    } finally {
+      setIsUpdatingList(false);
+      await fetchArticles();
+    }
+  };
+
+  /** Terbitkan / jadikan draft langsung dari daftar. */
+  const togglePublish = async (a: ArticleRecord) => {
+    setIsUpdatingList(true);
+    setErrorMessage("");
+    try {
+      const res = await fetch(`/api/admin/articles/${a.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isPublished: !a.isPublished }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) setSuccessMessage(json.message);
+      else setErrorMessage(json.message || t("Gagal mengubah status artikel.", "Failed to change article status."));
+    } catch {
+      setErrorMessage(t("Gagal mengubah status artikel.", "Failed to change article status."));
+    } finally {
+      setIsUpdatingList(false);
+      await fetchArticles();
+    }
+  };
 
   useEffect(() => {
     if (modalError) modalErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -289,7 +337,7 @@ export default function AdminArticlesPage() {
           </div>
         ) : (
           <ul className="divide-y divide-slate-100">
-            {articles.map((a) => (
+            {articles.map((a, index) => (
               <li key={a.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
                 <div className="h-16 w-28 shrink-0 overflow-hidden rounded-xl bg-slate-100 border border-slate-200">
                   {a.coverImage ? (
@@ -329,7 +377,16 @@ export default function AdminArticlesPage() {
                   <p className="mt-1 truncate text-sm font-semibold text-slate-900">{a.title}</p>
                   <p className="truncate text-[11px] font-mono text-slate-400">/artikel/{a.slug}</p>
                 </div>
-                <div className="flex shrink-0 items-center gap-1.5">
+                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                  <ListItemControls
+                    index={index}
+                    total={articles.length}
+                    isActive={a.isPublished}
+                    disabled={isUpdatingList}
+                    testId={`article-${a.slug}`}
+                    onMove={(dir) => moveArticle(index, dir)}
+                    onToggle={() => togglePublish(a)}
+                  />
                   {a.isPublished && (
                     <a
                       href={`/artikel/${a.slug}`}

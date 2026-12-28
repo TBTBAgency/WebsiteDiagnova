@@ -8,6 +8,7 @@ import {
   deleteArticle,
   firstZodMessage,
   getArticleById,
+  setArticlePublished,
   updateArticle,
 } from "@/lib/models/article.model";
 import { ApiResponse } from "@/types";
@@ -67,6 +68,37 @@ export async function PUT(request: NextRequest, { params }: Ctx) {
     });
   } catch (error) {
     return errorResponse(error, "Gagal menyimpan artikel.");
+  }
+}
+
+/** PATCH /api/admin/articles/[id] — { isPublished } : terbitkan / jadikan draft dari daftar artikel. */
+export async function PATCH(request: NextRequest, { params }: Ctx) {
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard.response;
+  const body = await request.json().catch(() => null);
+  if (typeof body?.isPublished !== "boolean") {
+    return NextResponse.json<ApiResponse>({ success: false, message: "Parameter 'isPublished' wajib berupa true/false." }, { status: 400 });
+  }
+  try {
+    const article = await setArticlePublished(params.id, body.isPublished, guard.session.userId);
+    const { ipAddress, userAgent } = getClientInfo(request.headers);
+    await recordAuditLog({
+      userId: guard.session.userId,
+      action: "ARTICLE_UPDATED",
+      entity: "Article",
+      recordId: article.id,
+      newValue: { title: article.title, isPublished: article.isPublished },
+      ipAddress,
+      userAgent,
+    });
+    revalidateArticlePaths([article.slug]);
+    return NextResponse.json<ApiResponse>({
+      success: true,
+      message: article.isPublished ? "Artikel diterbitkan." : "Artikel dijadikan draft (tidak tampil di website).",
+      data: article,
+    });
+  } catch (error) {
+    return errorResponse(error, "Gagal mengubah status artikel.");
   }
 }
 

@@ -380,6 +380,8 @@ export default function SiteContentAdminPage() {
                 <input className={inputCls} placeholder={t("Nama platform, mis. LinkedIn", "Platform name, e.g. LinkedIn")} value={s.platform} onChange={(e) => patch("footer", (c) => ({ ...c, social: c.social.map((x, j) => (j === i ? { ...x, platform: e.target.value } : x)) }))} />
                 <input className={inputCls} placeholder="https://…" value={s.url} onChange={(e) => patch("footer", (c) => ({ ...c, social: c.social.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)) }))} />
                 <div className="flex gap-1">
+                  <button type="button" aria-label={t("Naikkan", "Move up")} className={btnIcon} disabled={i === 0} onClick={() => patch("footer", (c) => ({ ...c, social: move(c.social, i, -1) }))}><ArrowUp className="h-3 w-3" /></button>
+                  <button type="button" aria-label={t("Turunkan", "Move down")} className={btnIcon} disabled={i === footer.social.length - 1} onClick={() => patch("footer", (c) => ({ ...c, social: move(c.social, i, 1) }))}><ArrowDown className="h-3 w-3" /></button>
                   <ActiveToggle active={s.isActive} onToggle={() => patch("footer", (c) => ({ ...c, social: c.social.map((x, j) => (j === i ? { ...x, isActive: !x.isActive } : x)) }))} />
                   <button type="button" aria-label={t("Hapus", "Delete")} className="p-1.5 rounded-lg border border-red-200 text-red-600" onClick={() => patch("footer", (c) => ({ ...c, social: c.social.filter((_, j) => j !== i) }))}><Trash2 className="h-3 w-3" /></button>
                 </div>
@@ -410,7 +412,7 @@ export default function SiteContentAdminPage() {
               <h2 className="text-sm font-bold text-slate-900">{t("Kategori", "Categories")}</h2>
               <button
                 type="button"
-                onClick={() => patch("faq", (c) => ({ ...c, categories: [...c.categories, { id: newId("cat"), labelId: "", labelEn: "" }] }))}
+                onClick={() => patch("faq", (c) => ({ ...c, categories: [...c.categories, { id: newId("cat"), labelId: "", labelEn: "", isActive: true }] }))}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-blue-200 text-blue-700 text-[11px] font-semibold"
               >
                 <Plus className="h-3 w-3" /> {t("Tambah Kategori", "Add Category")}
@@ -425,6 +427,7 @@ export default function SiteContentAdminPage() {
                   <div className="flex gap-1 items-center">
                     <button type="button" aria-label={t("Naikkan", "Move up")} className={btnIcon} disabled={i === 0} onClick={() => patch("faq", (c) => ({ ...c, categories: move(c.categories, i, -1) }))}><ArrowUp className="h-3 w-3" /></button>
                     <button type="button" aria-label={t("Turunkan", "Move down")} className={btnIcon} disabled={i === faq.categories.length - 1} onClick={() => patch("faq", (c) => ({ ...c, categories: move(c.categories, i, 1) }))}><ArrowDown className="h-3 w-3" /></button>
+                    <ActiveToggle active={cat.isActive !== false} onToggle={() => patch("faq", (c) => ({ ...c, categories: c.categories.map((x, j) => (j === i ? { ...x, isActive: x.isActive === false } : x)) }))} />
                     <button
                       type="button"
                       aria-label={t("Hapus kategori", "Delete category")}

@@ -528,6 +528,32 @@ export function slugify(input: string): string {
     .replace(/-+$/g, "");
 }
 
+/**
+ * Halaman publik non-CMS yang ikut dikelola di Kelola Halaman (urutan & aktif/nonaktif).
+ * Isinya diedit di menu admin lain (adminHref), bukan di Halaman & Section.
+ */
+export const MANAGED_EXTRA_PAGES = [{ key: "artikel", label: "Artikel", path: "/artikel", adminHref: "/admin/articles" }] as const;
+export type ManagedPageKey = CmsPageKey | (typeof MANAGED_EXTRA_PAGES)[number]["key"];
+/** Semua halaman bawaan yang dikelola: halaman CMS + halaman non-CMS (Artikel). */
+export const MANAGED_PAGES: { key: ManagedPageKey; label: string; path: string }[] = [
+  ...CMS_PAGES.map(({ key, label, path }) => ({ key, label, path })),
+  ...MANAGED_EXTRA_PAGES.map(({ key, label, path }) => ({ key, label, path })),
+];
+
+/** Baris pengaturan daftar halaman (urutan tab & halaman bawaan nonaktif) — lib/models/page-settings.model.ts. */
+export const PAGE_SETTINGS_KEY = "page_settings";
+
+/**
+ * true bila tautan menuju halaman yang dinonaktifkan (path sama atau sub-path-nya),
+ * mis. hiddenPaths ["/modules"] menyembunyikan "/modules", "/modules#katalog", "/modules/lab".
+ * URL absolut (http…) dan anchor homepage tidak pernah disembunyikan.
+ */
+export function isHiddenHref(href: string | null | undefined, hiddenPaths: readonly string[] | null | undefined): boolean {
+  if (!href || !hiddenPaths || hiddenPaths.length === 0 || !href.startsWith("/")) return false;
+  const path = (href.split(/[?#]/)[0] || "/").replace(/\/+$/, "") || "/";
+  return hiddenPaths.some((p) => path === p || path.startsWith(p + "/"));
+}
+
 /** Section bawaan halaman kustom: hero (selalu pertama) dan CTA penutup bersama. */
 export const CUSTOM_PAGE_SECTIONS: SectionDefinition[] = [
   { key: "hero", label: "Hero Halaman", locked: true, note: "Teks hero diedit di Pengaturan Halaman." },

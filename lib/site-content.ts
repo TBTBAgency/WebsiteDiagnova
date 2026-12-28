@@ -54,6 +54,8 @@ export interface FaqCategory {
   id: string;
   labelId: string;
   labelEn: string;
+  /** false = kategori (beserta FAQ-nya) disembunyikan dari website. Kosong = aktif. */
+  isActive?: boolean;
 }
 
 export interface FaqItem {

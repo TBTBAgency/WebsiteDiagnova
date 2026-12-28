@@ -35,6 +35,7 @@ const ENTITY_LABELS: Record<string, [string, string]> = {
   cms_comparison_items: ["Tabel Perbandingan", "Comparison Table"],
   CmsNavigation: ["Menu Navigasi", "Navigation Menu"],
   CustomPage: ["Halaman Kustom", "Custom Page"],
+  PageSettings: ["Daftar Halaman", "Page List"],
 };
 const PAGE_SIZE = 25;
 

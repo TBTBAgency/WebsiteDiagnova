@@ -24,7 +24,8 @@ import { ImageUploader } from "@/components/admin/ImageUploader";
 import type { CustomSectionContent, ResolvedSection } from "@/lib/cms-layout";
 import { useAdminLang } from "@/components/admin/AdminLanguage";
 import { CustomPageSettings, NewCustomPageForm, type CustomPageHero } from "@/components/admin/CustomPageForms";
-import { isCustomPageKey } from "@/lib/cms-layout";
+import { MANAGED_EXTRA_PAGES, isCustomPageKey } from "@/lib/cms-layout";
+import { PageListManager } from "@/components/admin/PageListManager";
 
 /**
  * Halaman & Section: STRUKTUR halaman publik — urutan section, tampil/sembunyi, dan section kustom.
@@ -121,6 +122,9 @@ export default function PageSectionsAdminPage() {
   const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
   const [showNewPage, setShowNewPage] = useState(false);
+  const [settingsUpdatedAt, setSettingsUpdatedAt] = useState<string | null>(null);
+  const [pageOrder, setPageOrder] = useState<string[]>([]);
+  const [disabledKeys, setDisabledKeys] = useState<string[]>([]);
 
   const page = useMemo(() => pages.find((p) => p.key === activePage), [pages, activePage]);
 
@@ -128,10 +132,24 @@ export default function PageSectionsAdminPage() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch("/api/admin/cms/layout?custom=1", { cache: "no-store" });
+      const [res, settingsRes] = await Promise.all([
+        fetch("/api/admin/cms/layout?custom=1", { cache: "no-store" }),
+        fetch("/api/admin/cms/page-settings", { cache: "no-store" }),
+      ]);
       const json = await res.json();
+      const settingsJson = await settingsRes.json().catch(() => ({}));
       if (!res.ok || !json.success) throw new Error(json.message || tRef.current("Gagal memuat data.", "Failed to load data."));
-      setPages(json.data);
+      const settings = (settingsJson?.data ?? { order: [], disabled: [], updatedAt: null }) as { order: string[]; disabled: string[]; updatedAt: string | null };
+      setSettingsUpdatedAt(settings.updatedAt);
+      setPageOrder(settings.order);
+      setDisabledKeys(settings.disabled);
+      // Urutan halaman sesuai Kelola Halaman; halaman bawaan nonaktif ditandai.
+      const rank = new Map(settings.order.map((k, i) => [k, i]));
+      const list = (json.data as PageData[])
+        .map((p, i) => ({ p: p.custom ? p : { ...p, isActive: !settings.disabled.includes(p.key) }, i }))
+        .sort((a, b) => (rank.get(a.p.key) ?? 1000 + a.i) - (rank.get(b.p.key) ?? 1000 + b.i))
+        .map(({ p }) => p);
+      setPages(list);
     } catch (e) {
       setError(e instanceof Error ? e.message : tRef.current("Gagal memuat data.", "Failed to load data."));
     } finally {
@@ -142,6 +160,11 @@ export default function PageSectionsAdminPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Halaman yang sedang dibuka dihapus (mis. dari Kelola Halaman) → kembali ke Homepage.
+  useEffect(() => {
+    if (pages.length > 0 && !pages.some((p) => p.key === activePage)) setActivePage("home");
+  }, [pages, activePage]);
 
   useEffect(() => {
     if (!page) return;
@@ -270,6 +293,54 @@ export default function PageSectionsAdminPage() {
         </button>
       </div>
 
+      {!loading || pages.length > 0 ? (
+        <PageListManager
+          pages={(() => {
+            // Halaman CMS + halaman non-CMS (Artikel), diurutkan sesuai Kelola Halaman.
+            const rank = new Map(pageOrder.map((k, i) => [k, i]));
+            const all = [
+              ...pages.map((p) => ({
+                key: p.key,
+                label: p.custom ? t(p.nameId || p.label, p.nameEn || p.nameId || p.label) : p.label,
+                path: p.path,
+                custom: !!p.custom,
+                isActive: p.isActive !== false,
+                layoutUpdatedAt: p.layoutUpdatedAt,
+              })),
+              ...MANAGED_EXTRA_PAGES.map((x) => ({
+                key: x.key as string,
+                label: x.label,
+                path: x.path,
+                custom: false,
+                isActive: !disabledKeys.includes(x.key),
+                layoutUpdatedAt: null,
+              })),
+            ];
+            return all
+              .map((p, i) => ({ p, i }))
+              .sort((a, b) => (rank.get(a.p.key) ?? 1000 + a.i) - (rank.get(b.p.key) ?? 1000 + b.i))
+              .map(({ p }) => p);
+          })()}
+          settingsUpdatedAt={settingsUpdatedAt}
+          onEdit={(key) => {
+            // Halaman non-CMS (Artikel) diedit di menunya sendiri.
+            const extra = MANAGED_EXTRA_PAGES.find((x) => x.key === key);
+            if (extra) {
+              if (confirmDiscard()) window.location.href = extra.adminHref;
+              return;
+            }
+            if (!confirmDiscard()) return;
+            setShowNewPage(false);
+            setActivePage(key);
+            document.getElementById("page-editor")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }}
+          onChanged={async (message) => {
+            await load();
+            flash(message);
+          }}
+        />
+      ) : null}
+
       {success && (
         <div role="status" className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4" /> {success}
@@ -281,7 +352,7 @@ export default function PageSectionsAdminPage() {
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2" role="tablist">
+      <div id="page-editor" className="flex flex-wrap gap-2 scroll-mt-24" role="tablist">
         {pages.map((p) => (
           <button
             key={p.key}
@@ -299,7 +370,7 @@ export default function PageSectionsAdminPage() {
               (p.key === activePage ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50")
             }
           >
-            {p.custom && (
+            {(p.custom || p.isActive === false) && (
               <span
                 aria-hidden
                 title={p.isActive ? t("Aktif", "Active") : t("Nonaktif", "Inactive")}
@@ -307,6 +378,9 @@ export default function PageSectionsAdminPage() {
               />
             )}
             {p.custom ? t(p.nameId || p.label, p.nameEn || p.nameId || p.label) : p.label}
+            {p.isActive === false && (
+              <span className={"ml-1 font-normal " + (p.key === activePage ? "text-white/80" : "text-slate-400")}>{t("(nonaktif)", "(inactive)")}</span>
+            )}
           </button>
         ))}
         <button
@@ -377,7 +451,7 @@ export default function PageSectionsAdminPage() {
                     ? t("Tata letak tersimpan di CMS.", "Layout saved in the CMS.")
                     : t("Memakai tata letak bawaan (belum pernah disimpan).", "Using the default layout (never saved).")}
                 </span>
-                {(!page.custom || page.isActive) && (
+                {page.isActive !== false && (
                   <a href={page.path} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-blue-600 font-semibold hover:underline">
                     {t("Lihat halaman", "View page")} <ExternalLink className="h-3 w-3" />
                   </a>

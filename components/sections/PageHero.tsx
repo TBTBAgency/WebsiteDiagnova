@@ -6,6 +6,7 @@ import { ArrowRight } from "lucide-react";
 import { SectionBadge } from "@/components/ui/SectionBadge";
 import { cn } from "@/lib/utils";
 import type { ResolvedCmsHero } from "@/lib/cms-hero";
+import { useLinkVisible } from "@/components/providers/HiddenPathsProvider";
 
 export interface PageHeroMetric {
   value: string;
@@ -38,12 +39,16 @@ export function PageHero({
   badgeVariant = "blue",
   title,
   subtitle,
-  primaryCta,
-  secondaryCta,
+  primaryCta: primaryCtaIn,
+  secondaryCta: secondaryCtaIn,
   metrics,
   className,
   cms,
 }: PageHeroProps) {
+  // Tombol yang menuju halaman nonaktif (Kelola Halaman) tidak ditampilkan.
+  const linkVisible = useLinkVisible();
+  const primaryCta = primaryCtaIn && linkVisible(primaryCtaIn.href) ? primaryCtaIn : undefined;
+  const secondaryCta = secondaryCtaIn && linkVisible(secondaryCtaIn.href) ? secondaryCtaIn : undefined;
   const heroBadge = cms?.badge ?? badge;
   // Judul dari CMS: baris baru (\n) dirender sebagai jeda baris pada layar sm ke atas
   const heroTitle = cms?.title

@@ -911,6 +911,48 @@ export async function saveCmsNavigationMenu(rawInput: unknown, userId?: string) 
  * Mengatur ulang urutan menu utama (parentId null) atau submenu satu menu induk.
  * orderedIds harus berisi tepat seluruh id pada level tersebut.
  */
+/** Daftar item homepage yang disimpan sebagai array JSON di cms_sections (untuk urutkan naik/turun). */
+const HOMEPAGE_LISTS = {
+  hero_slide: { sectionKey: "hero", field: "slides", label: "slide hero" },
+  partner: { sectionKey: "trusted_by", field: "partners", label: "logo mitra" },
+  testimonial: { sectionKey: "testimonials", field: "items", label: "testimoni" },
+  comparison_item: { sectionKey: "comparison", field: "items", label: "poin perbandingan" },
+} as const;
+export type HomepageListType = keyof typeof HOMEPAGE_LISTS;
+export const isHomepageListType = (t: unknown): t is HomepageListType => typeof t === "string" && t in HOMEPAGE_LISTS;
+
+/**
+ * Menyimpan urutan baru satu daftar homepage: orderedIds harus berisi SEMUA id item yang ada
+ * (bila tidak cocok → 409 agar admin memuat ulang). sortOrder ditulis ulang 1..n.
+ */
+export async function reorderHomepageList(type: HomepageListType, orderedIds: unknown, userId?: string) {
+  const cfg = HOMEPAGE_LISTS[type];
+  if (!Array.isArray(orderedIds) || orderedIds.some((x) => typeof x !== "string")) {
+    throw new CmsHubError(`Urutan ${cfg.label} tidak valid.`, 400);
+  }
+  const sec = await getOrCreateSection(cfg.sectionKey);
+  const extra = (sec.extraContent as any) || {};
+  const list: any[] = Array.isArray(extra[cfg.field]) ? extra[cfg.field] : [];
+  const ids = list.map((x) => String(x?.id));
+  const wanted = orderedIds as string[];
+  if (wanted.length !== ids.length || new Set(wanted).size !== wanted.length || !ids.every((id) => wanted.includes(id))) {
+    throw new CmsHubError(`Urutan ${cfg.label} tidak cocok dengan data terbaru. Muat ulang lalu ulangi.`, 409);
+  }
+  const next = wanted.map((id, i) => ({ ...list.find((x) => String(x?.id) === id), sortOrder: i + 1 }));
+  await db.cmsSection.update({
+    where: { sectionKey: cfg.sectionKey },
+    data: { extraContent: { ...extra, [cfg.field]: next } as unknown as Prisma.InputJsonValue },
+  });
+  await recordAuditLog({
+    userId,
+    action: "REORDER_CMS_LIST",
+    entity: "cms_sections",
+    recordId: cfg.sectionKey,
+    newValue: { list: cfg.field, orderedIds: wanted },
+  });
+  return { success: true };
+}
+
 export async function reorderCmsNavigationMenu(parentId: string | null, orderedIds: unknown, userId?: string) {
   if (!Array.isArray(orderedIds) || orderedIds.some((x) => typeof x !== "string")) {
     throw new CmsHubError("Urutan menu tidak valid.", 400);
