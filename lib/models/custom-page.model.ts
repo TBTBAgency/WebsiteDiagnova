@@ -16,6 +16,7 @@ import {
   type StoredSection,
 } from "@/lib/cms-layout";
 import { CmsLayoutError, buildStoredSections, sectionSchema, writeLayoutRow } from "@/lib/models/cms-layout.model";
+import { syncCustomPageNav } from "@/lib/models/custom-page-nav.model";
 
 /**
  * Halaman kustom yang dibuat admin (menu Halaman & Section › Tambah Halaman).
@@ -333,6 +334,22 @@ export async function updateCustomPage(input: unknown, userId?: string) {
     },
   });
 
+  // Menu navbar halaman ini ikut diperbarui (tambah saat diaktifkan, ganti URL/nama).
+  await syncCustomPageNav(
+    {
+      oldKey: key,
+      newKey: saved.sectionKey,
+      oldPath: `/${oldSlug}`,
+      newPath: `/${newSlug}`,
+      oldNameId: prevExtra.nameId,
+      oldNameEn: prevExtra.nameEn,
+      nameId: nextExtra.nameId || newSlug,
+      nameEn: nextExtra.nameEn,
+      activated: !existing.isPublished && saved.isPublished,
+    },
+    userId
+  ).catch((error) => console.error("Gagal memperbarui menu navigasi halaman kustom:", error));
+
   return { page: toAdminPage(saved), paths: Array.from(new Set([`/${oldSlug}`, `/${newSlug}`])) };
 }
 
@@ -389,6 +406,11 @@ export async function deleteCustomPage(key: string, userId?: string) {
       sections: (extra.sections ?? null) as unknown,
     } as Record<string, unknown>,
   });
+  // Menu navbar yang menuju halaman ini ikut dihapus.
+  await syncCustomPageNav(
+    { oldKey: key, newKey: key, oldPath: `/${slug}`, newPath: `/${slug}`, nameId: extra.nameId || slug, activated: false, deleted: true },
+    userId
+  ).catch((error) => console.error("Gagal menghapus menu navigasi halaman kustom:", error));
   return { paths: [`/${slug}`] };
 }
 

@@ -23,6 +23,12 @@ function refresh(paths: string[]) {
       console.warn("revalidatePath warning:", e);
     }
   }
+  // Menu navbar/footer (layout publik) bisa berubah: halaman diaktifkan, diganti URL, atau dihapus.
+  try {
+    revalidatePath("/", "layout");
+  } catch (e) {
+    console.warn("revalidatePath warning:", e);
+  }
 }
 
 function fail(error: unknown, fallback: string) {

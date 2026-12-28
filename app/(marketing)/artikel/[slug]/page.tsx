@@ -1,4 +1,5 @@
 import React from "react";
+import { isBuiltinPageDisabled } from "@/lib/models/page-settings.model";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -34,6 +35,8 @@ function formatDate(iso: string | null): string {
 }
 
 export default async function ArticleDetailPage({ params }: Params) {
+  // Halaman Artikel dinonaktifkan admin (Kelola Halaman) → 404.
+  if (await isBuiltinPageDisabled("artikel")) notFound();
   const article = await getPublishedArticleBySlug(params.slug);
   if (!article) notFound();
 

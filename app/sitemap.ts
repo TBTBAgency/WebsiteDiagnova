@@ -1,6 +1,7 @@
 import { MetadataRoute } from "next";
 import { getPublishedArticles } from "@/lib/models/article.model";
 import { listActiveCustomPages } from "@/lib/models/custom-page.model";
+import { getDisabledPagePaths } from "@/lib/models/page-settings.model";
 
 // Daftar artikel berasal dari database: disegarkan saat admin menyimpan artikel, atau tiap jam.
 export const revalidate = 3600;
@@ -14,7 +15,11 @@ export const revalidate = 3600;
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://diagnova.id";
 
-  const pages: MetadataRoute.Sitemap = ["", "/platform", "/solutions", "/modules", "/nova-ai", "/integration", "/request-demo", "/artikel"].map(
+  // Halaman bawaan yang dinonaktifkan admin tidak dimasukkan.
+  const disabledPaths = await getDisabledPagePaths();
+  const pages: MetadataRoute.Sitemap = ["", "/platform", "/solutions", "/modules", "/nova-ai", "/integration", "/request-demo", "/artikel"]
+    .filter((route) => !disabledPaths.includes(route))
+    .map(
     (route) => ({
       url: `${baseUrl}${route}`,
       lastModified: new Date(),
@@ -24,7 +29,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   );
 
   // Sitemap tetap tersedia walau database sedang tidak dapat dihubungi.
-  const articles = await getPublishedArticles().catch(() => []);
+  const articles = disabledPaths.includes("/artikel") ? [] : await getPublishedArticles().catch(() => []);
   const articlePages: MetadataRoute.Sitemap = articles.map((a) => ({
     url: `${baseUrl}/artikel/${a.slug}`,
     lastModified: new Date(a.updatedAt),

@@ -6,6 +6,7 @@ import { ArrowRight } from "lucide-react";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { SectionBadge } from "@/components/ui/SectionBadge";
 import { isSafeCmsUrl, type CustomSectionContent } from "@/lib/cms-layout";
+import { useLinkVisible } from "@/components/providers/HiddenPathsProvider";
 
 const pick = (id?: string, en?: string, lang: "ID" | "EN" = "ID") => {
   const primary = lang === "ID" ? id : en;
@@ -23,7 +24,8 @@ export function CmsCustomSection({ id, content }: { id: string; content: CustomS
   const title = pick(content.titleId, content.titleEn, language);
   const subtitle = pick(content.subtitleId, content.subtitleEn, language);
   const ctaText = pick(content.ctaTextId, content.ctaTextEn, language);
-  const ctaUrl = content.ctaUrl && isSafeCmsUrl(content.ctaUrl) ? content.ctaUrl.trim() : "";
+  const linkVisible = useLinkVisible();
+  const ctaUrl = content.ctaUrl && isSafeCmsUrl(content.ctaUrl) && linkVisible(content.ctaUrl.trim()) ? content.ctaUrl.trim() : "";
   const imageUrl = content.imageUrl && isSafeCmsUrl(content.imageUrl) ? content.imageUrl.trim() : "";
 
   if (!title && !subtitle && !imageUrl) return null;

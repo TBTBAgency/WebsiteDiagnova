@@ -46,7 +46,10 @@ function publicFooter(f: FooterContent): FooterContent {
   };
 }
 function publicFaq(f: FaqContent): FaqContent {
-  return { ...f, items: f.items.filter((i) => i.isActive) };
+  // Kategori nonaktif disembunyikan beserta seluruh FAQ di dalamnya.
+  const categories = f.categories.filter((c) => c.isActive !== false);
+  const ids = new Set(categories.map((c) => c.id));
+  return { ...f, categories, items: f.items.filter((i) => i.isActive && ids.has(i.category)) };
 }
 function publicAnnouncement(a: AnnouncementContent): AnnouncementContent {
   return { ...a, items: a.items.filter((i) => i.isActive) };
@@ -155,7 +158,7 @@ const faqSchema = z.object({
   supportCtaId: t(60),
   supportCtaEn: t(60),
   supportCtaUrl: safeUrl(true),
-  categories: z.array(z.object({ id, labelId: t(60).min(1, "Label kategori (ID) wajib"), labelEn: t(60) })).min(1, "Minimal 1 kategori").max(12),
+  categories: z.array(z.object({ id, labelId: t(60).min(1, "Label kategori (ID) wajib"), labelEn: t(60), isActive: z.boolean().optional() })).min(1, "Minimal 1 kategori").max(12),
   items: z
     .array(
       z.object({

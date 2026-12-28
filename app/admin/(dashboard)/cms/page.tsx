@@ -42,6 +42,7 @@ import ImageUploader, { UploadedFileItem } from "@/components/admin/ImageUploade
 import { CMS_PAGES } from "@/lib/cms-layout";
 import { PAGE_CONTENT, type InnerPageKey } from "@/lib/cms-content";
 import { InnerPageContentManager } from "@/components/admin/InnerPageContentManager";
+import { ListItemControls } from "@/components/admin/ListItemControls";
 import { HomepageListEditor } from "@/components/admin/HomepageListEditor";
 import {
   INFRA_DEFAULT_ICONS,
@@ -458,6 +459,70 @@ export default function AdminCmsUnifiedHubPage() {
       else showToast(json.message || t("Gagal menyimpan menu.", "Failed to save menu."), "error");
     } catch {
       showToast(t("Gagal menyimpan menu navigasi.", "Failed to save navigation menu."), "error");
+    } finally {
+      setIsSaving(false);
+      await loadCmsData();
+    }
+  };
+
+  /** Naik/turunkan menu utama navigasi. */
+  const handleMoveRootMenu = (index: number, dir: -1 | 1) => {
+    const list: any[] = [...navMenus];
+    const target = index + dir;
+    if (target < 0 || target >= list.length) return;
+    [list[index], list[target]] = [list[target], list[index]];
+    sendNavAction("reorder", { parentId: null, orderedIds: list.map((m) => m.id) }, t("Urutan menu disimpan.", "Menu order saved."));
+  };
+
+  /** Tampilkan / sembunyikan menu utama tanpa membuka form. */
+  const handleToggleRootMenu = (menu: any) => {
+    const { submenus: _subs, ...rest } = menu;
+    sendNavAction(
+      "save",
+      { ...rest, parentId: null, isActive: !menu.isActive },
+      menu.isActive ? t("Menu disembunyikan dari navigasi.", "Menu hidden from navigation.") : t("Menu ditampilkan di navigasi.", "Menu shown in navigation.")
+    );
+  };
+
+  /** Urutkan naik/turun item daftar homepage (slide hero, logo mitra, testimoni, perbandingan). */
+  const handleMoveListItem = async (type: "hero_slide" | "partner" | "testimonial" | "comparison_item", list: any[], index: number, dir: -1 | 1) => {
+    const target = index + dir;
+    if (target < 0 || target >= list.length) return;
+    const ids = list.map((x) => x.id);
+    [ids[index], ids[target]] = [ids[target], ids[index]];
+    setIsSaving(true);
+    try {
+      const res = await fetch("/api/admin/cms/homepage", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type, action: "reorder", data: { orderedIds: ids } }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) showToast(t("Urutan disimpan.", "Order saved."));
+      else showToast(json.message || t("Gagal menyimpan urutan.", "Failed to save order."), "error");
+    } catch {
+      showToast(t("Gagal menyimpan urutan.", "Failed to save order."), "error");
+    } finally {
+      setIsSaving(false);
+      await loadCmsData();
+    }
+  };
+
+  /** Tampilkan / sembunyikan item daftar homepage tanpa membuka form. */
+  const handleToggleListItem = async (type: "hero_slide" | "partner" | "testimonial" | "comparison_item", item: any) => {
+    setIsSaving(true);
+    try {
+      const res = await fetch("/api/admin/cms/homepage", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type, action: "save", data: { ...item, isActive: item.isActive === false } }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success)
+        showToast(item.isActive === false ? t("Item ditampilkan di website.", "Item shown on the website.") : t("Item disembunyikan dari website.", "Item hidden from the website."));
+      else showToast(json.message || t("Gagal menyimpan.", "Failed to save."), "error");
+    } catch {
+      showToast(t("Gagal menyimpan.", "Failed to save."), "error");
     } finally {
       setIsSaving(false);
       await loadCmsData();
@@ -1441,21 +1506,6 @@ export default function AdminCmsUnifiedHubPage() {
 
                   <div className="flex items-center justify-between border-t border-slate-200/80 pt-3">
                     <div className="flex items-center gap-4">
-                      <div className="flex items-center gap-2">
-                        <label className="text-xs font-semibold text-slate-700">{t("Urutan:", "Order:")}</label>
-                        <input
-                          type="number"
-                          data-testid="nav-form-order"
-                          value={editingNavMenu.sortOrder || 1}
-                          onChange={(e) =>
-                            setEditingNavMenu({
-                              ...editingNavMenu,
-                              sortOrder: parseInt(e.target.value, 10) || 1,
-                            })
-                          }
-                          className="w-16 rounded-lg border border-slate-200 px-2 py-1 text-xs bg-white text-slate-800"
-                        />
-                      </div>
                       <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
                         <input
                           type="checkbox"
@@ -1497,7 +1547,7 @@ export default function AdminCmsUnifiedHubPage() {
 
             {/* HIERARCHICAL MENUS LIST */}
             <div className="space-y-3">
-              {navMenus.map((rootMenu) => {
+              {navMenus.map((rootMenu, rootIndex) => {
                 const isExpanded = expandedNavId === rootMenu.id;
                 const hasSubs = rootMenu.submenus && rootMenu.submenus.length > 0;
                 return (
@@ -1520,7 +1570,7 @@ export default function AdminCmsUnifiedHubPage() {
                           )}
                         </button>
                         <div className="h-8 w-8 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-[#087BEE] font-bold text-xs">
-                          {rootMenu.sortOrder}
+                          {rootIndex + 1}
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
@@ -1537,7 +1587,16 @@ export default function AdminCmsUnifiedHubPage() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <ListItemControls
+                          index={rootIndex}
+                          total={navMenus.length}
+                          isActive={!!rootMenu.isActive}
+                          disabled={isSaving}
+                          testId={`nav-root-${rootMenu.id}`}
+                          onMove={(dir) => handleMoveRootMenu(rootIndex, dir)}
+                          onToggle={() => handleToggleRootMenu(rootMenu)}
+                        />
                         <button
                           type="button"
                           data-testid={`nav-add-sub-${rootMenu.id}`}
@@ -1863,17 +1922,6 @@ export default function AdminCmsUnifiedHubPage() {
 
                     <div className="flex items-center justify-between border-t border-slate-200/80 pt-3">
                       <div className="flex items-center gap-4">
-                        <div className="flex items-center gap-2">
-                          <label className="text-xs font-semibold text-slate-700">{t("Urutan:", "Order:")}</label>
-                          <input
-                            type="number"
-                            value={editingSlide.sortOrder || 1}
-                            onChange={(e) =>
-                              setEditingSlide({ ...editingSlide, sortOrder: parseInt(e.target.value, 10) || 1 })
-                            }
-                            className="w-16 rounded-lg border border-slate-200 px-2.5 py-1 text-xs bg-white text-slate-800"
-                          />
-                        </div>
                         <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
                           <input
                             type="checkbox"
@@ -1921,7 +1969,7 @@ export default function AdminCmsUnifiedHubPage() {
                     <div>
                       <div className="flex items-center justify-between text-[11px] font-semibold text-slate-400 mb-2">
                         <span className="rounded-md bg-blue-50 px-2 py-0.5 border border-blue-200 text-[#087BEE] font-bold">
-                          Slide #{slide.sortOrder || index + 1}
+                          Slide #{index + 1}
                         </span>
                         <span className={slide.isActive ? "text-emerald-600 font-bold" : "text-slate-400"}>
                           {slide.isActive ? t("● Aktif", "● Active") : t("○ Non-aktif", "○ Inactive")}
@@ -1945,7 +1993,16 @@ export default function AdminCmsUnifiedHubPage() {
                       </p>
                     </div>
 
-                    <div className="mt-4 flex items-center justify-end gap-1.5 border-t border-slate-100 pt-3">
+                    <div className="mt-4 flex flex-wrap items-center justify-end gap-1.5 border-t border-slate-100 pt-3">
+                      <ListItemControls
+                        index={index}
+                        total={cmsData?.homepage?.hero?.slides?.length || 0}
+                        isActive={slide.isActive !== false}
+                        disabled={isSaving}
+                        testId={`slide-${slide.id}`}
+                        onMove={(dir) => handleMoveListItem("hero_slide", cmsData?.homepage?.hero?.slides || [], index, dir)}
+                        onToggle={() => handleToggleListItem("hero_slide", slide)}
+                      />
                       <button
                         type="button"
                         onClick={() => {
@@ -2055,20 +2112,6 @@ export default function AdminCmsUnifiedHubPage() {
                         </div>
 
                         <div className="flex items-center gap-4 pt-1">
-                          <div>
-                            <label className="block text-xs font-semibold text-slate-700 mb-1">{t("Urutan", "Order")}</label>
-                            <input
-                              type="number"
-                              value={editingPartner.sortOrder || 1}
-                              onChange={(e) =>
-                                setEditingPartner({
-                                  ...editingPartner,
-                                  sortOrder: parseInt(e.target.value, 10) || 1,
-                                })
-                              }
-                              className="w-20 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs bg-white text-slate-800"
-                            />
-                          </div>
 
                           <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 mt-5">
                             <input
@@ -2108,10 +2151,10 @@ export default function AdminCmsUnifiedHubPage() {
               )}
 
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
-                {cmsData?.homepage?.trustedBy?.partners?.map((p: any) => (
+                {cmsData?.homepage?.trustedBy?.partners?.map((p: any, pIndex: number) => (
                   <div
                     key={p.id}
-                    className="rounded-xl border border-slate-200 bg-white p-3 flex flex-col items-center justify-between text-center hover:border-blue-300 hover:shadow-xs transition-all"
+                    className={(p.isActive === false ? "opacity-60 border-dashed " : "") + "rounded-xl border border-slate-200 bg-white p-3 flex flex-col items-center justify-between text-center hover:border-blue-300 hover:shadow-xs transition-all"}
                   >
                     <div className="h-12 w-full flex items-center justify-center p-1 bg-slate-50 rounded-lg mb-2">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -2120,7 +2163,16 @@ export default function AdminCmsUnifiedHubPage() {
                     <span className="text-[11px] font-semibold text-slate-800 truncate w-full mb-2" title={p.name}>
                       {p.name}
                     </span>
-                    <div className="flex items-center gap-1">
+                    <ListItemControls
+                      index={pIndex}
+                      total={cmsData?.homepage?.trustedBy?.partners?.length || 0}
+                      isActive={p.isActive !== false}
+                      disabled={isSaving}
+                      testId={`partner-${p.id}`}
+                      onMove={(dir) => handleMoveListItem("partner", cmsData?.homepage?.trustedBy?.partners || [], pIndex, dir)}
+                      onToggle={() => handleToggleListItem("partner", p)}
+                    />
+                    <div className="flex items-center gap-1 mt-1">
                       <button
                         type="button"
                         onClick={() => {
@@ -2286,20 +2338,6 @@ export default function AdminCmsUnifiedHubPage() {
                           className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white text-slate-800"
                         />
                       </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">{t("Urutan", "Order")}</label>
-                        <input
-                          type="number"
-                          value={editingComparison.sortOrder || 1}
-                          onChange={(e) =>
-                            setEditingComparison({
-                              ...editingComparison,
-                              sortOrder: parseInt(e.target.value, 10) || 1,
-                            })
-                          }
-                          className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white text-slate-800"
-                        />
-                      </div>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2411,10 +2449,10 @@ export default function AdminCmsUnifiedHubPage() {
               )}
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {cmsData?.homepage?.comparison?.items?.map((item: any) => (
+                {cmsData?.homepage?.comparison?.items?.map((item: any, cIndex: number) => (
                   <div
                     key={item.id}
-                    className="rounded-xl border border-slate-200 bg-white p-4 flex flex-col justify-between hover:border-blue-300 hover:shadow-xs transition-all"
+                    className={(item.isActive === false ? "opacity-60 border-dashed " : "") + "rounded-xl border border-slate-200 bg-white p-4 flex flex-col justify-between hover:border-blue-300 hover:shadow-xs transition-all"}
                   >
                     <div>
                       <div className="flex items-center justify-between text-xs font-bold text-slate-400 mb-2">
@@ -2431,7 +2469,16 @@ export default function AdminCmsUnifiedHubPage() {
                       </p>
                     </div>
 
-                    <div className="flex items-center justify-end gap-1.5 border-t border-slate-100 pt-3 mt-3">
+                    <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-slate-100 pt-3 mt-3">
+                      <ListItemControls
+                        index={cIndex}
+                        total={cmsData?.homepage?.comparison?.items?.length || 0}
+                        isActive={item.isActive !== false}
+                        disabled={isSaving}
+                        testId={`comparison-${item.id}`}
+                        onMove={(dir) => handleMoveListItem("comparison_item", cmsData?.homepage?.comparison?.items || [], cIndex, dir)}
+                        onToggle={() => handleToggleListItem("comparison_item", item)}
+                      />
                       <button
                         type="button"
                         onClick={() => {
@@ -2810,10 +2857,10 @@ export default function AdminCmsUnifiedHubPage() {
               )}
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {cmsData?.homepage?.testimonials?.items?.map((item: any) => (
+                {cmsData?.homepage?.testimonials?.items?.map((item: any, tIndex: number) => (
                   <div
                     key={item.id}
-                    className="rounded-xl border border-slate-200 bg-white p-4 flex flex-col justify-between hover:border-blue-300 hover:shadow-xs transition-all"
+                    className={(item.isActive === false ? "opacity-60 border-dashed " : "") + "rounded-xl border border-slate-200 bg-white p-4 flex flex-col justify-between hover:border-blue-300 hover:shadow-xs transition-all"}
                   >
                     <div>
                       <div className="flex items-center gap-3 mb-3">
@@ -2835,11 +2882,20 @@ export default function AdminCmsUnifiedHubPage() {
                       </p>
                     </div>
 
-                    <div className="flex items-center justify-between border-t border-slate-100 pt-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
                       <span className="text-[11px] font-semibold text-amber-500">
                         {"★".repeat(item.rating || 5)}
                       </span>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        <ListItemControls
+                          index={tIndex}
+                          total={cmsData?.homepage?.testimonials?.items?.length || 0}
+                          isActive={item.isActive !== false}
+                          disabled={isSaving}
+                          testId={`testimonial-${item.id}`}
+                          onMove={(dir) => handleMoveListItem("testimonial", cmsData?.homepage?.testimonials?.items || [], tIndex, dir)}
+                          onToggle={() => handleToggleListItem("testimonial", item)}
+                        />
                         <button
                           type="button"
                           onClick={() => {

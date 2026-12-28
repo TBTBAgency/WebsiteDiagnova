@@ -28,6 +28,7 @@ import { checkPhone, PHONE_DUPLICATE_EN, PHONE_DUPLICATE_ID, PHONE_ERROR_EN } fr
 import { InstitutionType } from "@/types";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { cn } from "@/lib/utils";
+import { useLinkVisible } from "@/components/providers/HiddenPathsProvider";
 
 /** Waktu lokal sekarang dalam format input datetime-local ("YYYY-MM-DDTHH:mm"). */
 function nowForDateTimeInput(): string {
@@ -117,6 +118,7 @@ function TrustMarquee({ language }: { language: "ID" | "EN" }) {
 }
 
 function RequestDemoForm() {
+  const linkVisible = useLinkVisible();
   const { language } = useLanguage();
   const searchParams = useSearchParams();
   const initialEmail = searchParams.get("email") || "";
@@ -315,12 +317,14 @@ function RequestDemoForm() {
           >
             {language === "ID" ? "Kirim Formulir Lain" : "Submit Another Request"}
           </button>
+          {linkVisible("/platform") && (
           <Link
             href="/platform"
             className="rounded-full bg-[#2568BA] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1D5496] transition-colors"
           >
             {language === "ID" ? "Jelajahi Platform" : "Explore Platform"}
           </Link>
+          )}
         </div>
       </div>
     );
@@ -726,7 +730,7 @@ export default function RequestDemoPage() {
 
   return (
     <main
-      className="relative w-full lg:h-[100dvh] min-h-[660px] bg-[#F4F6F9] flex flex-col justify-center pt-[calc(76px+var(--announcement-bar-height,0px))] lg:pt-[calc(96px+var(--announcement-bar-height,0px))] pb-4 lg:pb-5 transition-[padding-top] duration-300 ease-in-out"
+      className="relative w-full lg:min-h-[100dvh] min-h-[660px] bg-[#F4F6F9] flex flex-col justify-center pt-[calc(76px+var(--announcement-bar-height,0px))] lg:pt-[calc(96px+var(--announcement-bar-height,0px))] pb-4 lg:pb-5 transition-[padding-top] duration-300 ease-in-out"
     >
       {/* Outer Card with Exact Standard Width max-w-[1560px] px-5 sm:px-6 lg:px-10 Matching Navbar & Site Content */}
       <div className="mx-auto w-full max-w-[1560px] px-5 sm:px-6 lg:px-10 h-full flex flex-col justify-center">

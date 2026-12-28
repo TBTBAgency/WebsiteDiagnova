@@ -26,6 +26,7 @@ import {
 import { cn } from "@/lib/utils";
 import { AnnouncementBar } from "./AnnouncementBar";
 import { DEFAULT_ANNOUNCEMENT, type AnnouncementContent } from "@/lib/site-content";
+import { isHiddenHref } from "@/lib/cms-layout";
 import type { PublicNavMenu } from "@/lib/models/cms.model";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 
@@ -595,10 +596,13 @@ function getNavIcon(iconName?: string | null, iconColor?: string | null) {
 export function Navbar({
   announcement = DEFAULT_ANNOUNCEMENT,
   initialMenus,
+  hiddenPaths = [],
 }: {
   announcement?: AnnouncementContent | null;
   /** Navigasi CMS yang sudah dimuat server. undefined = muat lewat /api/menus; null = pakai navigasi bawaan. */
   initialMenus?: PublicNavMenu[] | null;
+  /** Path halaman yang dinonaktifkan admin: menu/submenu yang menuju ke sana disembunyikan. */
+  hiddenPaths?: string[];
 }) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
@@ -655,12 +659,17 @@ export function Navbar({
   // Artikel adalah menu utama tersendiri (paling kanan, setelah Integrasi). Bila data CMS lama
   // masih menyimpannya sebagai submenu, submenu itu dilewati agar tidak tampil dobel.
   const navItems: NavItem[] = (() => {
-    const items = baseNavItems.map((item) => {
-      if (!item.children) return item;
-      const children = item.children.filter((c) => c.href !== "/artikel");
-      return { ...item, children: children.length > 0 ? children : undefined };
-    });
-    return items.some((item) => item.href === "/artikel")
+    const items = baseNavItems
+      .filter((item) => !isHiddenHref(item.href, hiddenPaths))
+      .map((item) => {
+        if (!item.children) return item;
+        const children = item.children.filter((c) => c.href !== "/artikel" && !isHiddenHref(c.href, hiddenPaths));
+        return { ...item, children: children.length > 0 ? children : undefined, emptied: children.length === 0 };
+      })
+      // Menu dropdown tanpa tautan sendiri yang seluruh submenunya tersembunyi ikut disembunyikan.
+      .filter((item) => !(item as { emptied?: boolean }).emptied || (item.href && item.href !== "#"))
+      .map(({ emptied: _emptied, ...item }: NavItem & { emptied?: boolean }) => item as NavItem);
+    return items.some((item) => item.href === "/artikel") || isHiddenHref("/artikel", hiddenPaths)
       ? items
       : [...items, { id: "static-artikel", label: language === "ID" ? "Artikel" : "Articles", href: "/artikel" }];
   })();

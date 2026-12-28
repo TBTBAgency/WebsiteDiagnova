@@ -5,8 +5,10 @@ import Link from "next/link";
 import Image from "next/image";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { DEFAULT_FOOTER, pickLang, type FooterContent } from "@/lib/site-content";
+import { isHiddenHref } from "@/lib/cms-layout";
 
-export function Footer({ content = DEFAULT_FOOTER }: { content?: FooterContent }) {
+/** hiddenPaths: path halaman yang dinonaktifkan admin — tautannya tidak ditampilkan. */
+export function Footer({ content = DEFAULT_FOOTER, hiddenPaths = [] }: { content?: FooterContent; hiddenPaths?: string[] }) {
   const { language } = useLanguage();
   const t = (id: string, en: string) => pickLang(language, id, en);
   const footerSections = content.columns
@@ -14,7 +16,7 @@ export function Footer({ content = DEFAULT_FOOTER }: { content?: FooterContent }
     .map((c) => ({
       id: c.id,
       title: t(c.titleId, c.titleEn),
-      links: c.links.filter((l) => l.isActive && l.url).map((l) => ({ label: t(l.labelId, l.labelEn), href: l.url })),
+      links: c.links.filter((l) => l.isActive && l.url && !isHiddenHref(l.url, hiddenPaths)).map((l) => ({ label: t(l.labelId, l.labelEn), href: l.url })),
     }))
     .filter((c) => c.title || c.links.length > 0);
   const description = t(content.descriptionId, content.descriptionEn);
@@ -22,6 +24,7 @@ export function Footer({ content = DEFAULT_FOOTER }: { content?: FooterContent }
   const social = content.social.filter((s) => s.isActive && s.url);
   const waDigits = content.contact.whatsapp.replace(/[^0-9]/g, "").replace(/^0/, "62");
   const logo = content.logoUrl || DEFAULT_FOOTER.logoUrl;
+  const showArtikel = !isHiddenHref("/artikel", hiddenPaths);
 
   return (
     <footer className="relative overflow-hidden bg-gradient-to-b from-[#2568BA] via-[#2F79CE] to-[#56ADE2] text-white pt-16 sm:pt-20 lg:pt-24 pb-0">
@@ -78,10 +81,12 @@ export function Footer({ content = DEFAULT_FOOTER }: { content?: FooterContent }
             <div className="space-y-1 text-[11px] sm:text-xs text-white/80 font-normal leading-relaxed sm:translate-x-2 lg:translate-x-2.5">
               {t(content.copyrightId, content.copyrightEn) && <p>{t(content.copyrightId, content.copyrightEn)}</p>}
               <p className="flex items-center gap-1.5 text-white/70">
-                <Link href="/artikel" className="hover:text-white transition-colors" data-testid="footer-artikel-link">
-                  {language === "ID" ? "Artikel" : "Articles"}
-                </Link>
-                {(content.legal.showTerms || content.legal.showPrivacy) && <span className="text-white/40">|</span>}
+                {showArtikel && (
+                  <Link href="/artikel" className="hover:text-white transition-colors" data-testid="footer-artikel-link">
+                    {language === "ID" ? "Artikel" : "Articles"}
+                  </Link>
+                )}
+                {showArtikel && (content.legal.showTerms || content.legal.showPrivacy) && <span className="text-white/40">|</span>}
                   {content.legal.showTerms && (
                     <Link href="/terms" className="hover:text-white transition-colors">
                       {language === "ID" ? "Syarat & Ketentuan" : "Terms of Service"}

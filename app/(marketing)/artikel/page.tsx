@@ -1,4 +1,6 @@
 import React from "react";
+import { notFound } from "next/navigation";
+import { isBuiltinPageDisabled } from "@/lib/models/page-settings.model";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowRight, CalendarDays, Newspaper } from "lucide-react";
@@ -19,6 +21,8 @@ function formatDate(iso: string | null): string {
 }
 
 export default async function ArticlesPage() {
+  // Halaman Artikel dinonaktifkan admin (Kelola Halaman) → 404.
+  if (await isBuiltinPageDisabled("artikel")) notFound();
   const articles = await getPublishedArticles();
 
   return (
