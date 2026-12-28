@@ -354,9 +354,9 @@ export function CustomPageSettings({
       <p className="text-[11px] text-slate-600 flex items-start gap-1.5 rounded-xl bg-blue-50/60 border border-blue-100 p-2.5">
         <Info className="h-3.5 w-3.5 mt-px shrink-0 text-blue-600" />
         <span>
-          {t("Agar halaman muncul di menu atas website, tambahkan tautan", "To show this page in the website's top menu, add a link to")}{" "}
+          {t("Saat halaman diaktifkan, menu", "When the page is activated, a")}{" "}
           <code className="font-mono font-semibold">{page.path}</code>{" "}
-          {t("di", "in")}{" "}
+          {t("otomatis muncul di menu atas website. Label, urutan, atau submenu bisa diatur di", "menu is added to the website's top menu automatically. Its label, order, or submenus can be adjusted in")}{" "}
           <a href="/admin/cms?tab=navigation" className="font-semibold text-blue-600 hover:underline">
             {t("Pusat Konten › Navigasi Website", "Content Hub › Website Navigation")}
           </a>
